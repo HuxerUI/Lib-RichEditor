@@ -56,9 +56,9 @@ void ClipboardFragments() {
   const auto item = ClipboardRepresentations(plain, fragment);
   Check(item.text == plain && item.html.has_value(), "The public representations share the same text");
   const auto styled = item.ToAttributedText();
-  Check(styled.Succeeded() && styled.Value().PlainText() == plain && styled.Value().LinkRanges().size() == 1,
+  Check(styled.Succeeded() && styled->PlainText() == plain && styled->LinkRanges().size() == 1,
         "HTML retains text, line breaks and links around inline-object fallbacks");
-  const auto& style = styled.Value().StyleRanges().front();
+  const auto& style = styled->StyleRanges().front();
   Check(style.range == TextRange{6, 9} && style.style.font_weight == FontWeight::Bold,
         "The public HTML uses UTF-16 ranges for styled emoji");
 

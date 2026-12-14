@@ -107,27 +107,27 @@ void ClipboardAttachmentFlow(const File& directory) {
       auto small = co_await from->read(references, photo_bytes.size() - 1);
       Check(!small.Succeeded() && small.Error().code == IoErrorCode::TooLarge, "Enforce the attachment budget");
       auto read = co_await from->read(references, photo_bytes.size());
-      Check(read.Succeeded() && read.Value().size() == 1 && read.Value().at("attachments/photo.png") == photo_bytes,
+      Check(read.Succeeded() && read->size() == 1 && read->at("attachments/photo.png") == photo_bytes,
             "Copy one attachment shared by a block image and an inline image from the source grant");
       Check(co_await original_attachment.DeleteAsync(), "Remove the original before pasting");
       auto invalid = co_await to->stage({{"../photo.png", photo_bytes}});
       Check(!invalid.Succeeded(), "Reject invalid clipboard attachment references");
       {
         auto discarded = co_await to->stage(read.Value());
-        Check(discarded.Succeeded() && target.Child("attachments").ListChildren().Value().size() == 1,
+        Check(discarded.Succeeded() && target.Child("attachments").ListChildren()->size() == 1,
               "Stage bytes before inserting a fragment");
       }
-      Check(target.Child("attachments").ListChildren().Value().empty(), "Clean up attachments after an abandoned paste");
+      Check(target.Child("attachments").ListChildren()->empty(), "Clean up attachments after an abandoned paste");
       auto pasted = co_await to->stage(std::move(read.Value()));
       Check(pasted.Succeeded(), "Stage the data independently of the source file");
-      const auto fragment = RebaseClipboardFragment({document}, pasted.Value().DestinationReferences());
+      const auto fragment = RebaseClipboardFragment({document}, pasted->DestinationReferences());
       Check(fragment.has_value(), "Apply staged references to the clipboard fragment");
       const auto& content = fragment->content;
       const auto& reference = content.Blocks().front().Data().image->source;
       Check(reference.starts_with("attachments/paste-") &&
                 content.Blocks()[1].Data().inline_objects.front().data.attachments.front().source == reference,
             "Rebase block and inline attachments to the same collision-safe destination");
-      pasted.Value().Commit();
+      pasted->Commit();
       const auto encoded = folio::Codec(folio::DocumentFormat::Json).Export(content);
       auto saved = co_await folio::WriteLibraryPackage(destination, *encoded.text, target, {}, content);
       const auto name = reference.substr(std::string_view("attachments/").size());

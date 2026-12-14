@@ -1395,12 +1395,12 @@ void WorkbenchActions::ChooseLinkFolder(Tab tab, LinkDestination destination, Fo
           auto file = co_await FindFolderFile(directory, source.path);
           bool matches = false;
           if (file.Succeeded()) {
-            const auto identity = co_await LocalIdentity(file.Value().file);
+            const auto identity = co_await LocalIdentity(file->file);
             if (original->target->identity && identity) {
               matches = original->target->identity == identity;
             } else {
               // Opaque picker references expose no comparable identity. Check the saved source bytes.
-              const auto bytes = co_await file.Value().file.ReadBytesAsync();
+              const auto bytes = co_await file->file.ReadBytesAsync();
               matches = bytes.Succeeded() && bytes.Value() == original->bytes;
             }
           }
@@ -1455,7 +1455,7 @@ Task<std::optional<FileSource>> OpenWorkspacePath(WorkspaceLocation location, Fi
   }
   const File file(location.path);
   const auto info = co_await file.StatAsync();
-  if (!info.Succeeded() || info.Value().type != type) {
+  if (!info.Succeeded() || info->type != type) {
     co_return std::nullopt;
   }
   co_return FileSource(file, type, location.writable);
@@ -2736,11 +2736,11 @@ void WorkbenchActions::WriteNew(Save request, WriteKind kind, std::string name, 
       self.Status(request->tab, copied.Error().message);
       self.FinishSave(request, false);
     } else if (export_copy) {
-      self.Status(request->tab, StringVariant::Format(l10n::exported_document, copied.Value().directory.Name() + "/" + name));
+      self.Status(request->tab, StringVariant::Format(l10n::exported_document, copied->directory.Name() + "/" + name));
       self.FinishSave(request, false);
     } else {
       auto target = std::make_shared<DocumentFile>(
-          DocumentFile{std::move(copied.Value().file), std::move(copied.Value().directory), {}});
+          DocumentFile{std::move(copied->file), std::move(copied->directory), {}});
       target->identity = co_await LocalIdentity(target->reference);
       self.MarkSaved(request, std::move(target), std::move(payload));
     }

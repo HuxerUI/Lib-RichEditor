@@ -660,9 +660,9 @@ Task<void> EditorClient::FinishClipboardPaste(std::shared_ptr<EditorClient> self
             co_return;
           }
           if (staged.Succeeded()) {
-            auto fragment = RebaseClipboardFragment(std::move(decoded->fragment), staged.Value().DestinationReferences());
+            auto fragment = RebaseClipboardFragment(std::move(decoded->fragment), staged->DestinationReferences());
             if (fragment && editor.Execute(InsertFragment{std::move(*fragment)})) {
-              staged.Value().Commit();
+              staged->Commit();
               co_return;
             }
           }
@@ -672,8 +672,8 @@ Task<void> EditorClient::FinishClipboardPaste(std::shared_ptr<EditorClient> self
   }
   if (!plain_only && item.html) {
     auto styled = item.ToAttributedText();
-    if (styled.Succeeded() && styled.Value().Length() != 0) {
-      const bool has_formatting = !styled.Value().StyleRanges().empty() || !styled.Value().LinkRanges().empty();
+    if (styled.Succeeded() && styled->Length() != 0) {
+      const bool has_formatting = !styled->StyleRanges().empty() || !styled->LinkRanges().empty();
       if (!editor.CompositionRange() && has_formatting) {
         try {
           if (editor.Execute(InsertFragment{FragmentFromAttributedText(styled.Value())})) {
@@ -684,7 +684,7 @@ Task<void> EditorClient::FinishClipboardPaste(std::shared_ptr<EditorClient> self
         }
       }
       if (!has_formatting || !item.text || item.text->empty()) {
-        self->ReplaceClipboardSelection(edit.range, styled.Value().PlainText());
+        self->ReplaceClipboardSelection(edit.range, styled->PlainText());
         co_return;
       }
     }

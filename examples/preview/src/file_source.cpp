@@ -52,7 +52,7 @@ Task<IoResult<std::vector<FileSource>>> FileSource::ListChildren(FileSource dire
     for (auto& entry : entries.Value()) {
       const auto info = co_await entry.StatAsync();
       if (info.Succeeded()) {
-        children.emplace_back(std::move(entry), info.Value().type, directory.CanWrite());
+        children.emplace_back(std::move(entry), info->type, directory.CanWrite());
       }
     }
   }

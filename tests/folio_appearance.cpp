@@ -328,7 +328,7 @@ void ShortcutSettingsFlow(const File& directory, bool restore, const std::shared
     std::this_thread::sleep_for(2ms);
     const auto saved = directory.Child("settings.cfg").ReadString();
     return saved.Succeeded() && (restore ? saved.Value() == preferences
-        : saved.Value().starts_with(preferences) && saved.Value().find("shortcut.folio.find=Control+Y\n") !=
+        : saved->starts_with(preferences) && saved->find("shortcut.folio.find=Control+Y\n") !=
               std::string::npos);
   });
 }

@@ -129,7 +129,7 @@ Task<IoResult<FileSource>> ResolveAttachment(std::optional<File> working_directo
     const auto staged = ChildFile(*working_directory, path);
     const auto info = co_await staged.StatAsync();
     if (info.Succeeded()) {
-      if (info.Value().type != FileType::File) {
+      if (info->type != FileType::File) {
         co_return IoResult<FileSource>::Failure({IoErrorCode::IsDirectory, "Attachment is not a file"});
       }
       co_return IoResult<FileSource>::Success(FileSource(staged, FileType::File, true));
@@ -141,7 +141,7 @@ Task<IoResult<FileSource>> ResolveAttachment(std::optional<File> working_directo
   for (const auto& directory : directories) {
     auto child = co_await FindFolderFile(directory, path);
     if (child.Succeeded()) {
-      co_return IoResult<FileSource>::Success(std::move(child.Value().file));
+      co_return IoResult<FileSource>::Success(std::move(child->file));
     }
     if (child.Error().code != IoErrorCode::NotFound) {
       co_return IoResult<FileSource>::Failure(child.Error());
@@ -176,18 +176,18 @@ Task<IoResult<ClipboardAttachments>> ReadClipboardAttachments(
     }
     Bytes bytes;
     while (true) {
-      auto chunk = co_await stream.Value().ReadAsync(std::min<std::size_t>(budget, 64 * 1024 - 1) + 1);
+      auto chunk = co_await stream->ReadAsync(std::min<std::size_t>(budget, 64 * 1024 - 1) + 1);
       if (!chunk.Succeeded()) {
         co_return IoResult<ClipboardAttachments>::Failure(chunk.Error());
       }
-      if (chunk.Value().empty()) {
+      if (chunk->empty()) {
         break;
       }
-      if (chunk.Value().size() > budget) {
+      if (chunk->size() > budget) {
         co_return IoResult<ClipboardAttachments>::Failure({IoErrorCode::TooLarge, "Clipboard attachments are too large"});
       }
-      budget -= chunk.Value().size();
-      bytes.insert(bytes.end(), chunk.Value().begin(), chunk.Value().end());
+      budget -= chunk->size();
+      bytes.insert(bytes.end(), chunk->begin(), chunk->end());
     }
     result.emplace(reference, std::move(bytes));
   }
@@ -321,10 +321,10 @@ IoResult<void> CommitLocalFile(const File& target, std::span<const std::byte> co
       return IoResult<void>::Failure(output.Error());
     }
     if (!content.empty()) {
-      written = output.Value().WriteAt(0, content);
+      written = output->WriteAt(0, content);
     }
     if (written.Succeeded()) {
-      written = output.Value().Close();
+      written = output->Close();
     }
   }
   if (!written.Succeeded()) {
@@ -377,7 +377,7 @@ Task<IoResult<void>> CopyAttachments(FileSource destination, std::vector<Attachm
       }
       if (existing.Succeeded()) {
         const auto from = copy.source.AsFile();
-        if (from && from == existing.Value().file.AsFile()) {
+        if (from && from == existing->file.AsFile()) {
           continue;
         }
       }
@@ -386,7 +386,7 @@ Task<IoResult<void>> CopyAttachments(FileSource destination, std::vector<Attachm
         co_return IoResult<void>::Failure(bytes.Error());
       }
       if (existing.Succeeded()) {
-        const auto current = co_await existing.Value().file.ReadBytesAsync();
+        const auto current = co_await existing->file.ReadBytesAsync();
         if (!current.Succeeded() || current.Value() != bytes.Value()) {
           co_return IoResult<void>::Failure(
               {IoErrorCode::AlreadyExists, "An attachment already exists at " + copy.reference});
@@ -463,7 +463,7 @@ std::shared_ptr<const ImageResolver> AttachmentResolver(std::optional<File> work
         if (!file.Succeeded()) {
           co_return IoResult<ImageAsset>::Failure(file.Error());
         }
-        auto bytes = co_await file.Value().ReadBytesAsync();
+        auto bytes = co_await file->ReadBytesAsync();
         if (!bytes.Succeeded()) {
           co_return IoResult<ImageAsset>::Failure(bytes.Error());
         }
@@ -584,7 +584,7 @@ Task<IoResult<FolderFile>> FindFolderFile(FileSource directory, std::vector<std:
     if (!child.Succeeded()) {
       co_return IoResult<FolderFile>::Failure(child.Error());
     }
-    if (const auto local = child.Value().AsFile(); root && local &&
+    if (const auto local = child->AsFile(); root && local &&
         !(co_await RunWorker(WithinDirectory, *root, *local))) {
       co_return IoResult<FolderFile>::Failure({IoErrorCode::Unsupported, "The path leaves its folder"});
     }
@@ -662,7 +662,7 @@ Task<IoResult<DocumentCopy>> WriteCopy(FileReference parent, File staged_file, s
     co_return IoResult<DocumentCopy>::Failure(copies.Error());
   }
   auto destination = std::move(parent);
-  if (!copies.Value().empty()) {
+  if (!copies->empty()) {
     auto created = co_await destination.CreateDirectoryAsync(UniqueName(DRAFTSPAN_APP_NAME "-"));
     if (!created.Succeeded()) {
       co_return IoResult<DocumentCopy>::Failure(created.Error());
