@@ -12,9 +12,6 @@ project(lib_rich_editor VERSION 0.1.0 LANGUAGES NONE)
 
 option(HUXERUI_RICHEDITOR_BUILD_TESTS "Build Lib-RichEditor tests" OFF)
 include("${CMAKE_CURRENT_SOURCE_DIR}/HuxerUIProject.cmake")
-if (HUXERUI_PROJECT_PLAN_ONLY)
-    return()
-endif ()
 
 file(GLOB_RECURSE LIBRARY_SOURCE_FILES CONFIGURE_DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/src/*.cpp"
@@ -53,6 +50,14 @@ if (APPLE AND NOT IOS)
             "${CMAKE_CURRENT_SOURCE_DIR}/platform/macos/src/*.mm"
     )
     list(APPEND LIBRARY_SOURCE_FILES ${LIBRARY_MACOS_SOURCE_FILES})
+elseif (IOS)
+    file(GLOB_RECURSE LIBRARY_IOS_SOURCE_FILES CONFIGURE_DEPENDS
+            "${CMAKE_CURRENT_SOURCE_DIR}/platform/ios/src/*.cpp"
+            "${CMAKE_CURRENT_SOURCE_DIR}/platform/ios/src/*.cc"
+            "${CMAKE_CURRENT_SOURCE_DIR}/platform/ios/src/*.cxx"
+            "${CMAKE_CURRENT_SOURCE_DIR}/platform/ios/src/*.mm"
+    )
+    list(APPEND LIBRARY_SOURCE_FILES ${LIBRARY_IOS_SOURCE_FILES})
 endif ()
 if (EMSCRIPTEN)
     file(GLOB_RECURSE LIBRARY_WEB_SOURCE_FILES CONFIGURE_DEPENDS
@@ -66,22 +71,21 @@ endif ()
 huxerui_add_library(huxerui_richeditor
         SOURCES
             ${LIBRARY_SOURCE_FILES}
-        RESOURCES
-            resources
-        RESOURCE_NAMESPACE
-            huxerui_richeditor
+        PUBLIC_INCLUDES
+            "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
+            "$<INSTALL_INTERFACE:include>"
 )
 
 add_library(HuxerUI::RichEditor ALIAS huxerui_richeditor)
 
+huxerui_add_resources(huxerui_richeditor
+        ROOT resources
+        NAMESPACE huxerui_richeditor
+)
+
 if (HUXERUI_LIBRARY_GRAPH_ONLY)
     return()
 endif ()
-
-target_include_directories(huxerui_richeditor PUBLIC
-        "$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>"
-        "$<INSTALL_INTERFACE:include>"
-)
 
 if (POLICY CMP0168)
     cmake_policy(SET CMP0168 NEW)
