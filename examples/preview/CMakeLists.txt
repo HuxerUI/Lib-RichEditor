@@ -68,6 +68,9 @@ huxerui_use_library(${PROJECT_NAME}
         PATH "${CMAKE_CURRENT_SOURCE_DIR}/../.."
 )
 
+include(Formula.cmake)
+draftspan_use_formula(${PROJECT_NAME})
+
 if(NOT HUXERUI_LIBRARY_GRAPH_ONLY)
     target_compile_options(${PROJECT_NAME} PRIVATE $<$<COMPILE_LANG_AND_ID:CXX,MSVC>:/bigobj>)
     target_link_libraries(${PROJECT_NAME} PRIVATE nlohmann_json::nlohmann_json)
@@ -80,5 +83,4 @@ if(NOT HUXERUI_LIBRARY_GRAPH_ONLY)
         pkg_check_modules(FOLIO_GIO REQUIRED IMPORTED_TARGET gio-2.0)
         target_link_libraries(${PROJECT_NAME} PRIVATE PkgConfig::FOLIO_GIO)
     endif ()
-    include(math/renderer.cmake)
 endif()

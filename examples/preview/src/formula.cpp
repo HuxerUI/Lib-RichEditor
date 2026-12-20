@@ -1,6 +1,9 @@
 #include "formula.h"
 
 #include <algorithm>
+#include <cmath>
+
+#include <huxerui/formula/layout.h>
 
 namespace folio {
 namespace {
@@ -24,66 +27,120 @@ std::string NormalizeSource(std::string source) {
   return normalized;
 }
 
-#if defined(FOLIO_MATH_RENDERER)
-struct FormulaPng {
-  std::byte* data;
-  std::size_t size;
-  float ascent;
-  float descent;
+constexpr std::size_t max_formula_bytes = 4096;
+constexpr float bitmap_scale = 2.0F;
+constexpr double max_bitmap_pixels = 4.0 * 1024.0 * 1024.0;
+
+struct PreparedFormula {
+  huxerui::formula::FormulaLayout layout;
+  std::optional<VectorAsset> vector;
 };
 
-extern "C" FormulaPng folio_render_formula(const char* source, std::size_t size, float font_size,
-                                            float red, float green, float blue, float alpha, bool inline_math);
-extern "C" void folio_free_formula(FormulaPng png);
+struct RenderedFormula {
+  CustomBlockGraphic asset;
+  huxerui::formula::FormulaMetrics metrics;
+  std::string label;
+};
+
+bool FitsFormula(const huxerui::formula::FormulaLayout& layout) {
+  const auto size = layout.MeasuredSize();
+  return !layout.IsEmpty() && std::isfinite(size.width + size.height) &&
+      size.width > 0.0F && size.height > 0.0F && size.width <= 4096.0F && size.height <= 2048.0F;
+}
+
+std::optional<PreparedFormula> PrepareFormula(std::string_view source,
+                                             const huxerui::formula::FormulaLayoutOptions& options) {
+  if (source.empty() || source.size() > max_formula_bytes) {
+    return std::nullopt;
+  }
+  try {
+    static huxerui::formula::FormulaCache cache({.max_documents = 64, .max_layouts = 128});
+    const auto document = cache.Parse(source, {.strict = true, .max_input_bytes = max_formula_bytes});
+    if (!document.IsValid()) {
+      return std::nullopt;
+    }
+    auto layout = cache.Typeset(document, options);
+    if (!FitsFormula(layout)) {
+      return std::nullopt;
+    }
+    auto vector = layout.ToVectorAsset();
+    if (vector.Succeeded()) {
+      return PreparedFormula{std::move(layout), std::move(vector).Value()};
+    }
+    if (vector.Error() == huxerui::formula::FormulaExportError::RequiresTextRenderer) {
+      return PreparedFormula{std::move(layout), std::nullopt};
+    }
+  } catch (const std::exception&) {
+  }
+  return std::nullopt;
+}
+
+std::optional<RenderedFormula> FinishFormula(PreparedFormula prepared,
+                                            const huxerui::formula::FormulaLayoutOptions& options) {
+  try {
+    if (prepared.vector) {
+      return RenderedFormula{std::move(*prepared.vector), prepared.layout.Metrics(), prepared.layout.Document().PlainText()};
+    }
+    // Platform text needs its actual font metrics and bitmap rendering on the application thread.
+    auto measurer = TextMeasurer::Create();
+    const auto layout = huxerui::formula::TypesetFormula(prepared.layout.Document(), options, measurer.get());
+    const auto size = layout.MeasuredSize();
+    if (!FitsFormula(layout) ||
+        std::ceil(static_cast<double>(size.width) * bitmap_scale) *
+            std::ceil(static_cast<double>(size.height) * bitmap_scale) > max_bitmap_pixels) {
+      return std::nullopt;
+    }
+    auto bitmap = layout.RenderBitmap(bitmap_scale);
+    if (bitmap.Succeeded()) {
+      return RenderedFormula{std::move(bitmap).Value(), layout.Metrics(), layout.Document().PlainText()};
+    }
+  } catch (const std::exception&) {
+  }
+  return std::nullopt;
+}
 
 std::optional<CustomBlockGraphic> RenderFormula(const CustomBlockData& block, Color color, float font_size) {
   if (block.type != latex_type || block.version != 1) {
     return std::nullopt;
   }
-  const auto png = folio_render_formula(block.payload.data(), block.payload.size(), font_size + 4.0F,
-                                        color.red, color.green, color.blue, color.alpha, false);
-  if (!png.data) {
-    return std::nullopt;
+  const huxerui::formula::FormulaLayoutOptions options{
+      .mode = huxerui::formula::FormulaDisplayMode::Display,
+      .font_size = font_size + 4.0F,
+      .foreground = color,
+      .padding = EdgeInsets::All(2.0F),
+      .text_font = Font::System(font_size + 4.0F),
+  };
+  auto prepared = PrepareFormula(block.payload, options);
+  if (prepared) {
+    if (auto rendered = FinishFormula(std::move(*prepared), options)) {
+      return std::move(rendered->asset);
+    }
   }
-  try {
-    auto image = ImageAsset::CopyEncoded({png.data, png.size}, 2.0F);
-    folio_free_formula(png);
-    return image;
-  } catch (const std::exception&) {
-    folio_free_formula(png);
-    return std::nullopt;
-  }
+  return std::nullopt;
 }
-
-struct InlinePng {
-  std::vector<std::byte> bytes;
-  float ascent;
-  float descent;
-};
 
 Task<std::optional<InlineObjectGraphic>> RenderInlineFormula(InlineObjectData data, InlineObjectRenderContext context) {
   if (data.type != latex_type || data.version != 1) {
     co_return std::nullopt;
   }
-  auto png = co_await RunWorker([](std::string source, float font_size, Color color) -> std::optional<InlinePng> {
-    const auto image = folio_render_formula(source.data(), source.size(), font_size,
-                                            color.red, color.green, color.blue, color.alpha, true);
-    if (!image.data) {
-      return std::nullopt;
+  const huxerui::formula::FormulaLayoutOptions options{
+      .font_size = context.font_size,
+      .foreground = context.foreground,
+      .text_font = Font::System(context.font_size),
+      .shaping = {.locale = context.locale},
+  };
+  auto prepared = co_await RunWorker([](std::string source, huxerui::formula::FormulaLayoutOptions appearance) {
+    return PrepareFormula(source, appearance);
+  }, std::move(data.payload), options);
+  if (prepared) {
+    if (auto rendered = FinishFormula(std::move(*prepared), options)) {
+      const auto& metrics = rendered->metrics;
+      co_return InlineObjectGraphic{std::move(rendered->asset), metrics.size.width, metrics.ascent, metrics.descent,
+                                     std::move(rendered->label)};
     }
-    const auto free_image = [image](std::byte*) { folio_free_formula(image); };
-    const std::unique_ptr<std::byte, decltype(free_image)> memory(image.data, free_image);
-    return InlinePng{{image.data, image.data + image.size}, image.ascent, image.descent};
-  }, std::move(data.payload), context.font_size, context.foreground);
-  if (!png) {
-    co_return std::nullopt;
   }
-  auto asset = ImageAsset::CopyEncoded(png->bytes, 2.0F);
-  const auto size = asset.IntrinsicSize();
-  const auto ascent = std::clamp(png->ascent, 0.0F, size.height);
-  co_return InlineObjectGraphic{std::move(asset), size.width, ascent, size.height - ascent, {}};
+  co_return std::nullopt;
 }
-#endif
 
 } // namespace
 
@@ -142,21 +199,13 @@ const MarkdownCodec& DocumentMarkdown() {
 }
 
 std::shared_ptr<const huxerui::richeditor::CustomBlockRenderer> FormulaRenderer() {
-#if defined(FOLIO_MATH_RENDERER)
   static const auto renderer = std::make_shared<const CustomBlockRenderer>(RenderFormula);
   return renderer;
-#else
-  return {};
-#endif
 }
 
 huxerui::richeditor::InlineObjectExtension InlineFormulaExtension() {
-#if defined(FOLIO_MATH_RENDERER)
   static const auto renderer = std::make_shared<const InlineObjectRenderer>(RenderInlineFormula);
   return {std::string(latex_type), renderer};
-#else
-  return {std::string(latex_type), {}};
-#endif
 }
 
 } // namespace folio

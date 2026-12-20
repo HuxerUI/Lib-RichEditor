@@ -142,7 +142,7 @@ Register `DecorationProvider` instances in `extensions.decorations`. Every analy
 
 Choose `DecorationScope::Document` for analysis that needs context across blocks. Requests include the committed snapshot, its text blocks, and their paths. The editor cancels obsolete document requests and discards stale results. Reuse a provider instance to keep its results and pending work when other providers are replaced or reordered. Use `RunWorker()` for expensive analysis.
 
-A top-level `Custom` block stores a namespaced type, payload version, UTF-8 payload, and fallback text. JSON v1 preserves these fields even when no renderer is registered. Register a `CustomBlockExtension` per type to display an image or vector asset. Use `InsertCustomBlock`, `SelectedCustomBlock()` and `ReplaceCustomBlock` to build application controls for its content. Edits and removal are undoable.
+A top-level `Custom` block stores a namespaced type, payload version, UTF-8 payload, and fallback text. JSON v1 preserves these fields even when no renderer is registered. Register a `CustomBlockExtension` per type to display an encoded image, vector asset, or SDK bitmap. Use `InsertCustomBlock`, `SelectedCustomBlock()` and `ReplaceCustomBlock` to build application controls for its content. Edits and removal are undoable.
 
 ## Inline objects
 
@@ -150,7 +150,7 @@ Paragraphs and headings, including text in lists, quotes and table cells, can co
 
 Use `InsertInlineObject` with application-defined object data or the result of `InlineImage(image)`. `SelectedInlineObject()` returns the captured target and data for `ReplaceInlineObject`. Bind `RichEditorEvents::InlineObjectActivated` with `.On<...>()` to open an application editor. Control-click or Command-click, the corresponding Enter shortcut when an object is selected, and semantic activation emit the same event.
 
-Register an `InlineObjectExtension` per type for custom async rendering. The renderer supplies an image or vector with baseline dimensions. A missing or unresolved renderer shows fallback text. The built-in inline image presentation uses the same resolver and document directory as image blocks.
+Register an `InlineObjectExtension` per type for custom async rendering. The renderer supplies an encoded image, vector asset, or SDK bitmap with baseline dimensions. A missing or unresolved renderer shows fallback text. The built-in inline image presentation uses the same resolver and document directory as image blocks.
 
 ## Clipboard
 

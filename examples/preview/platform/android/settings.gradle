@@ -95,7 +95,13 @@ gradle.ext.huxeruiBuildSystem = huxeruiBuildSystem
 gradle.ext.huxeruiHome = huxeruiHome
 gradle.ext.huxeruiUsesSource = huxeruiUsesSource
 gradle.ext.huxeruiAndroidArchive = huxeruiArchive
-rootProject.name = "@DRAFTSPAN_APP_NAME@"
+def draftspanNames = new Properties()
+file("../../AppName.xcconfig").withReader("UTF-8") { draftspanNames.load(it) }
+def draftspanName = draftspanNames.getProperty("DRAFTSPAN_APP_NAME")?.trim()
+if (!draftspanName) {
+    throw new GradleException("DRAFTSPAN_APP_NAME is missing from AppName.xcconfig")
+}
+rootProject.name = draftspanName
 if (huxeruiUsesSource) {
     include(":HuxerUI")
     project(":HuxerUI").projectDir = huxeruiLibrary

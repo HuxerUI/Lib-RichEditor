@@ -23,6 +23,8 @@ using folio::LatexBlock;
 using folio::LatexInline;
 using folio::latex_type;
 
+void CheckFormulaRendering();
+
 namespace {
 
 std::optional<RichEditorController> controller;
@@ -3018,6 +3020,7 @@ int main() {
     controller.reset();
     RevealTextRange();
     controller.reset();
+    CheckFormulaRendering();
   } catch (const std::exception& error) {
     std::cerr << error.what() << '\n';
     return 1;

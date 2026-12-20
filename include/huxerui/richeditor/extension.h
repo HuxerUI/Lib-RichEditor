@@ -107,8 +107,8 @@ struct DecorationProvider {
   std::function<Task<std::vector<TextDecorationRange>>(DecorationRequest)> analyze;
 };
 
-/// One immutable graphic fitted inside a custom block without changing its aspect ratio.
-using CustomBlockGraphic = std::variant<ImageAsset, VectorAsset>;
+/// One immutable encoded image, vector asset, or bitmap fitted without changing its aspect ratio.
+using CustomBlockGraphic = std::variant<ImageAsset, VectorAsset, Bitmap>;
 
 /// @brief Produces an optional custom block graphic using the resolved text color and font size in logical units.
 /// Called synchronously on the UI thread during layout. Results are cached per unchanged block and appearance.
@@ -149,7 +149,7 @@ struct InlineObjectRenderContext {
 /// ascent and descent. The editor scales all three dimensions together to fit the available line width.
 struct InlineObjectGraphic {
   /// Raster or vector content drawn inside the measured object box.
-  std::variant<ImageAsset, VectorAsset> asset;
+  std::variant<ImageAsset, VectorAsset, Bitmap> asset;
   /// Horizontal advance occupied by the object.
   float width = 0.0F;
   /// Height of the object above the text baseline.

@@ -145,6 +145,7 @@ android {
         targetSdk = huxeruiTargetSdk
         versionCode = 1
         versionName = "0.1.0"
+        resValue "string", "app_name", rootProject.name
 
         if (huxeruiBuildSystem == "cmake") {
             externalNativeBuild {
@@ -153,8 +154,7 @@ android {
                             "-DHUXERUI_HOME=${huxeruiHome.absolutePath}",
                             "-DHUXERUI_OPTIMIZATION=${providers.gradleProperty('huxeruiOptimization').orElse('default').get()}",
                             "-DHUXERUI_ENABLE_LTO=${providers.gradleProperty('huxeruiLto').orElse('OFF').get()}",
-                            "-DHUXERUI_ENABLE_PROFILING=${providers.gradleProperty('huxeruiProfiling').orElse('OFF').get()}",
-                            "-DFOLIO_BUILD_MATH_RENDERER=${providers.gradleProperty('folioBuildMathRenderer').orElse('ON').get()}"
+                            "-DHUXERUI_ENABLE_PROFILING=${providers.gradleProperty('huxeruiProfiling').orElse('OFF').get()}"
                 }
             }
         }

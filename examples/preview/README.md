@@ -4,21 +4,7 @@ Draftspan is a writing app built with [Lib-RichEditor](../../README.md) and Huxe
 
 ## Build and run
 
-The `Draftspan` CMake target in this directory builds the app. Its math renderer is enabled by default and requires Cargo and Rust. For native builds, run `rustup target add` with every target selected for the build.
-
-| Preview target | Rust target |
-| --- | --- |
-| Windows x64 | `x86_64-pc-windows-msvc` |
-| Android arm64-v8a / x86_64 | `aarch64-linux-android` / `x86_64-linux-android` |
-| macOS arm64 / x86_64 | `aarch64-apple-darwin` / `x86_64-apple-darwin` |
-| iOS arm64 device | `aarch64-apple-ios` |
-| iOS arm64 / x86_64 simulator | `aarch64-apple-ios-sim` / `x86_64-apple-ios` |
-| Linux arm64 / x86_64 | `aarch64-unknown-linux-gnu` / `x86_64-unknown-linux-gnu` |
-| Web | `wasm32-unknown-emscripten` |
-
-For Web, run `rustup toolchain install nightly --profile minimal --component rust-src`. The build compiles Rust's standard library with HuxerUI's Emscripten toolchain.
-
-For source-only formulas, configure CMake with `-DFOLIO_BUILD_MATH_RENDERER=OFF`. On Android, pass `-PfolioBuildMathRenderer=OFF` to Gradle. On iOS, set `FOLIO_BUILD_MATH_RENDERER = OFF` in `platform/ios/Config/Local.xcconfig`.
+The `Draftspan` CMake target in this directory builds the app. Formula rendering uses the pure C++20 [Lib-Formula](https://github.com/HuxerUI/Lib-Formula) library. `Formula.cmake` pins the dependency shared by the app and its tests. The regular HuxerUI toolchain builds it for each platform and architecture.
 
 Run these commands from this directory. The Android example selects Java 17 on macOS.
 
@@ -81,7 +67,7 @@ Rich text exchanged with other apps supports bold, italic, underline, strikethro
 
 ## Formulas
 
-Draftspan uses a custom block for standalone LaTeX and offers source editing and copying LaTeX from the formatting bar. RaTeX renders formulas locally on each supported preview platform. Unsupported expressions and builds with rendering disabled display editable source.
+Draftspan uses a custom block for standalone LaTeX and offers source editing and copying LaTeX from the formatting bar. Lib-Formula renders inline and display formulas as vectors. Formulas containing Chinese or other platform text are measured with the platform font backend and rendered to a transparent 2x bitmap on the application thread. Inline formulas retain their measured ascent and descent. Unsupported, invalid, or oversized expressions display editable source.
 
 Draftspan registers its own formula mappings and retains the existing `huxerui.latex` type in JSON v1. It imports inline dollar spans, standalone double-dollar spans, and `math` fences. Display formulas export as `math` fences to preserve the source, including whitespace and line breaks. The JSON codec preserves formula data regardless of the active Markdown mappings.
 
