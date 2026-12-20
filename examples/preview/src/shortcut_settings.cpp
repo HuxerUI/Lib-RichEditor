@@ -11,6 +11,7 @@ using namespace huxerui::richeditor;
 namespace l10n = app::strings;
 
 namespace folio {
+using huxerui::richeditor::KeyCombination;
 namespace {
 
 #if defined(__APPLE__)

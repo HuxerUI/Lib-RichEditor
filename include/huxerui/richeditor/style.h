@@ -54,7 +54,8 @@ struct RichEditorStyle {
   std::optional<Color> code_block_background{};
   /// Foreground for code blocks. Defaults to the editor's text color.
   std::optional<Color> code_block_text_color{};
-  /// Space between the viewport edge and the document content.
+  /// Padding at the document edges. The top and bottom scroll with the content.
+  /// Use the view's Padding modifier for fixed space around the scrolling viewport.
   EdgeInsets content_padding = EdgeInsets::All(16.0F);
   /// Insets between a code block's background and its text.
   EdgeInsets code_block_padding = EdgeInsets::Symmetric(8.0F, 6.0F);

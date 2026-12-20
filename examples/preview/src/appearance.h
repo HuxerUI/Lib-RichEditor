@@ -8,6 +8,7 @@
 namespace folio {
 
 inline constexpr float control_icon_size = 18.0F;
+inline constexpr float workbench_header_height = 44.0F;
 inline constexpr std::string_view system_theme = "system";
 
 /// Selects touch-first affordances on Android and iOS, independent of window width.

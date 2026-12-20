@@ -808,6 +808,7 @@ bool EditorLayout::Prepare(TextMeasurer& measurer, const RichDocument& document,
     const float block_width = std::max(0.0F, width - x - padding.right);
     append(leaf, {x, y}, block_width, code_padding, std::move(markers), false);
     auto& row = rows_.back();
+    row.quote_rules = leaf_quote_rules;
     const float bottom = row.Bottom();
     if (!row.markers.empty()) {
       const auto lines = row.layout.Lines();
@@ -831,12 +832,29 @@ bool EditorLayout::Prepare(TextMeasurer& measurer, const RichDocument& document,
     cursor.Next();
   }
   cache_ = std::move(next_cache);
+  semantic_rows_.clear();
+  for (std::size_t i = 0; i < rows_.size(); ++i) {
+    const auto& row = rows_[i];
+    if (row.image || row.custom || row.code_header || !row.inline_objects.empty() ||
+        std::ranges::any_of(row.markers, [](const ListMarker& marker) { return marker.task.has_value(); })) {
+      semantic_rows_.push_back(i);
+    }
+  }
   height_ = rows_.back().Bottom() + padding.bottom;
   return true;
 }
 
 bool EditorLayout::IsCurrent(const RichDocument& document) const {
   return document_ && DocumentAccess::Same(*document_, document);
+}
+
+std::pair<std::size_t, std::size_t> EditorLayout::VisibleRows(float top, float bottom) const {
+  if (top > bottom) {
+    return {};
+  }
+  const auto first = std::ranges::lower_bound(rows_, top, {}, &Row::Bottom);
+  const auto last = std::ranges::upper_bound(rows_, bottom, {}, &Row::Top);
+  return {static_cast<std::size_t>(first - rows_.begin()), static_cast<std::size_t>(last - rows_.begin())};
 }
 
 Point EditorLayout::Origin(const Row& row) const {
@@ -1019,18 +1037,42 @@ Rect EditorLayout::Caret(const RichDocument& document, TextPosition position) co
   return AtOrigin(row.layout.CaretRect(row.offsets.ToLayout(position)), Origin(row));
 }
 
-std::vector<Rect> EditorLayout::Ranges(const RichDocument& document, TextRange range) const {
+std::vector<Rect> EditorLayout::Ranges(const RichDocument& document, TextRange range, std::optional<Rect> visible) const {
   const auto& leaves = DocumentAccess::Get(document).index;
   std::vector<Rect> result;
-  const auto first = LeafIndex(document, range.start);
-  const auto last = LeafIndex(document, range.end);
+  auto first = LeafIndex(document, range.start);
+  auto last = LeafIndex(document, range.end) + 1;
+  if (visible) {
+    const auto [begin, end] = VisibleRows(visible->y - style_.block_spacing,
+                                         visible->y + visible->height + style_.block_spacing);
+    first = std::max(first, begin);
+    last = std::min(last, end);
+  }
+  if (first >= last) {
+    return result;
+  }
   auto cursor = leaves.Leaves(first);
-  for (auto i = first; i <= last; ++i, cursor.Next()) {
+  for (auto i = first; i < last; ++i, cursor.Next()) {
     const auto& leaf = *cursor;
     const auto& row = rows_[i];
     const auto end = leaf.start + DocumentAccess::Body(leaf.block).Length();
-    const auto start = std::max(range.start, leaf.start);
-    const auto stop = std::min(range.end, end);
+    auto start = std::max(range.start, leaf.start);
+    auto stop = std::min(range.end, end);
+    if (visible && !row.AtomicBounds()) {
+      const auto lines = row.layout.Lines();
+      const auto origin = Origin(row);
+      const auto first_line = std::ranges::lower_bound(lines, visible->y - origin.y, {}, [](const auto& line) {
+        return line.bounds.y + line.bounds.height;
+      });
+      const auto last_line = std::ranges::upper_bound(lines, visible->y + visible->height - origin.y, {},
+                                                     [](const auto& line) { return line.bounds.y; });
+      if (first_line < last_line) {
+        start = std::max(start, leaf.start + row.offsets.ToSource({first_line->range.start}).offset);
+        stop = std::min(stop, leaf.start + row.offsets.ToSource({std::prev(last_line)->range.end}).offset);
+      } else {
+        stop = start;
+      }
+    }
     const auto append = [&](Rect rect) {
       if (row.cell) {
         rect = rect.Intersection(VisibleCell(row));

@@ -94,8 +94,8 @@ RichEditorStyle FolioEditorStyle(const ThemeSpec& theme, ViewportClass viewport,
   }
   style.quote_rule_color = theme.colors.primary;
   style.code_block_background = theme.colors.surface_container_highest;
-  style.content_padding = viewport == ViewportClass::Expanded ? EdgeInsets::Symmetric(44.0F, 32.0F)
-                                                             : EdgeInsets::Symmetric(22.0F, 20.0F);
+  style.content_padding = viewport == ViewportClass::Expanded ? EdgeInsets::Symmetric(44.0F, 16.0F)
+                                                             : EdgeInsets::Symmetric(22.0F, 12.0F);
   style.code_block_padding = EdgeInsets::Symmetric(14.0F, 11.0F);
   style.block_spacing = 12.0F;
   style.quote_rule_width = 2.0F;
@@ -1051,7 +1051,8 @@ View FormattingBar(RichEditorController editor, ViewHandle focus, bool available
       table_tool,
       image_tool,
       formula_tool,
-    }.With(padding, Spacing(1.0F), CrossAlign(CrossAxisAlignment::Center)),
+    }.With(Frame{.min_height = folio::workbench_header_height}, padding, Spacing(1.0F),
+           CrossAlign(CrossAxisAlignment::Center)),
   }.ScrollAxis(Axis::Horizontal).With(ScrollBar(), background);
 }
 
@@ -1269,15 +1270,11 @@ View EditorPane(RichEditorController editor, EditorPaneOptions options) {
       toast.Show(failure.action == TextEditingAction::Cut ? l10n::clipboard_cut_failed : l10n::clipboard_write_failed);
       break;
     }
-  }).With(focus, Grow(), Enabled(options.available),
+  }).With(focus, Grow(), Padding(EdgeInsets::Symmetric(0.0F, compact ? 12.0F : 18.0F)), Enabled(options.available),
           Semantics{.label = l10n::document_editor, .identifier = "article-editor"}).Key("editor");
   const auto paper_frame = compact ? Frame{} : Frame{.width = static_cast<float>(preferences.reading_width)};
-  const auto paper_border = Border{theme.colors.outline, compact ? 0.0F : 1.0F};
-  const auto paper_corners = CornerRadius(CornerRadii::Top(compact ? 0.0F : theme.shapes.medium));
-  const View paper = Column {editor_view}.With(paper_frame, paper_border, paper_corners, ClipChildren(),
+  const View paper = Column {editor_view}.With(paper_frame, ClipChildren(),
       Background(theme.colors.surface), Grow(), CrossAlign(CrossAxisAlignment::Stretch));
-  const float margin = viewport == ViewportClass::Expanded ? 24.0F : 12.0F;
-  const auto page_insets = compact ? EdgeInsets{} : EdgeInsets{.top = margin, .right = margin, .left = margin};
   View toolbar;
   if (read_only) {
     if (IsMobilePlatform()) {
@@ -1296,12 +1293,12 @@ View EditorPane(RichEditorController editor, EditorPaneOptions options) {
                             }, std::move(options.open_document_link));
   }
   return Column {
-    toolbar ? std::move(toolbar).Key("formatting") : View{},
-    Divider().Key("editor-divider"),
+    toolbar ? Column {std::move(toolbar), Divider().Key("editor-divider")}
+        .With(CrossAlign(CrossAxisAlignment::Stretch)).Key("formatting") : View{},
     find_bar ? std::move(find_bar).Key("find-bar") : View{},
-    Column {paper}.With(Grow(), Padding(page_insets),
+    Column {paper}.With(Grow(),
                        CrossAlign(compact ? CrossAxisAlignment::Stretch : CrossAxisAlignment::Center)).Key("paper"),
-  }.With(CrossAlign(CrossAxisAlignment::Stretch), Background(theme.colors.background));
+  }.With(CrossAlign(CrossAxisAlignment::Stretch), Background(theme.colors.surface));
 }
 
 } // namespace folio

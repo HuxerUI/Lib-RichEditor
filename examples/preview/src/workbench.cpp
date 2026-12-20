@@ -29,6 +29,7 @@ View App();
 namespace l10n = app::strings;
 
 namespace folio {
+using huxerui::richeditor::KeyCombination;
 namespace {
 
 using DocumentId = std::uint64_t;
@@ -3236,7 +3237,7 @@ View DocumentArea(WorkbenchActions actions) {
   return Column {
     std::move(content).Key("document-content"),
     StatusBar(std::move(status)),
-  }.With(CrossAlign(CrossAxisAlignment::Stretch), Background(theme.colors.background));
+  }.With(CrossAlign(CrossAxisAlignment::Stretch), Background(theme.colors.surface));
 }
 
 View SidebarLabel(const ImageResource& icon, std::string label, Color color) {
@@ -3781,7 +3782,8 @@ View Sidebar(WorkbenchActions actions, bool desktop) {
           .With(Frame{.min_width = row_height, .min_height = row_height}, Tooltip(l10n::hide_sidebar),
                 Enabled(actions.CanExecute(FolioCommand::ToggleSidebar)),
                 Semantics{.identifier = "hide-sidebar", .expanded = true}),
-    }.With(Padding(EdgeInsets::Symmetric(8.0F, 2.0F)), Spacing(6.0F), CrossAlign(CrossAxisAlignment::Center)),
+    }.With(Frame{.min_height = desktop ? workbench_header_height : 52.0F},
+           Padding(EdgeInsets::Symmetric(8.0F, 2.0F)), Spacing(6.0F), CrossAlign(CrossAxisAlignment::Center)),
     Divider(),
     outline ? OutlineSidebar(actions, workspace->Selected(), desktop, row_height)
             : FilesSidebar(actions, desktop, row_height),
@@ -3804,7 +3806,7 @@ View TabHeader(WorkbenchActions actions, Tab tab, bool only_tab) {
   const bool active = actions.workspace->selected.Get() == tab->id;
   const auto label = dirty ? StringVariant::Format(l10n::unsaved_document, name) : StringVariant{name};
   const bool enabled = !actions.workspace->closing.Get();
-  const auto foreground = active ? colors.on_primary_container : colors.on_surface_variant;
+  const auto foreground = active ? colors.primary : colors.on_surface_variant;
   View name_row = Row {
     Glyph(app::images::file_text, foreground),
     only_tab ? DirtyDot(theme, dirty) : View{},
@@ -3825,9 +3827,9 @@ View TabHeader(WorkbenchActions actions, Tab tab, bool only_tab) {
       IconButton(app::images::close, StringVariant::Format(l10n::close_document, name)).OnClick([actions, tab] { actions.RequestClose(tab); })
           .With(Enabled(enabled), Tooltip(StringVariant::Format(l10n::close_document, name))),
     }.With(Grow(), Padding(EdgeInsets::Symmetric(3.0F, 0.0F)), CrossAlign(CrossAxisAlignment::Center)),
-  }.With(Frame{.height = 38.0F}, CrossAlign(CrossAxisAlignment::Stretch), ClipChildren(),
+  }.With(Frame{.height = workbench_header_height}, CrossAlign(CrossAxisAlignment::Stretch), ClipChildren(),
          CornerRadius(CornerRadii::Top(theme.shapes.small)),
-         Background(active ? colors.primary_container : Color::Transparent()));
+         Background(active ? colors.surface : Color::Transparent()));
 }
 
 constexpr float tab_width = 160.0F;
@@ -3853,7 +3855,7 @@ View TabStrip(WorkbenchActions actions) {
   }
   return VirtualList(tabs, [actions](const Tab& tab) { return TabHeader(actions, tab, false).Key(tab->id); })
       .ScrollAxis(Axis::Horizontal).ItemExtent(tab_width).Controller(scroll)
-      .With(Grow(), Frame{.height = 38.0F}, Semantics{.role = SemanticRole::TabList, .label = l10n::open_documents});
+      .With(Grow(), Frame{.height = workbench_header_height}, Semantics{.role = SemanticRole::TabList, .label = l10n::open_documents});
 }
 
 [[huxerui::composable]]
@@ -4051,8 +4053,8 @@ View WorkbenchBar(WorkbenchActions actions, bool desktop) {
         .Key("file-menu"),
   };
   auto bar = desktop ? View(WindowTitleBar(std::move(controls))) : View(Row(std::move(controls)));
-  bar = std::move(bar).With(Frame{.min_height = desktop ? 44.0F : 54.0F},
-      Padding(EdgeInsets::Symmetric(8.0F, 2.0F)), Spacing(3.0F), CrossAlign(CrossAxisAlignment::Center));
+  bar = std::move(bar).With(Frame{.min_height = desktop ? workbench_header_height : 54.0F},
+      Padding(EdgeInsets::Symmetric(8.0F, 0.0F)), Spacing(3.0F), CrossAlign(CrossAxisAlignment::Center));
   if (!desktop) {
     auto icons = UseEnvironment<IconButtonStyle>();
     icons.minimum_interactive_size = control_size;
@@ -4060,10 +4062,7 @@ View WorkbenchBar(WorkbenchActions actions, bool desktop) {
     icons.corner_radius = 18.0F;
     bar = ProvideEnvironment(icons, bar);
   }
-  return Column {
-    bar,
-    Divider(),
-  }.With(CrossAlign(CrossAxisAlignment::Stretch), Background(colors.surface_container));
+  return Column {std::move(bar)}.With(CrossAlign(CrossAxisAlignment::Stretch), Background(colors.surface_container_low));
 }
 
 } // namespace

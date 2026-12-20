@@ -121,7 +121,7 @@ View StatusBar(std::string message) {
   return Row {
     label,
   }.With(Frame{.height = 25.0F}, Padding(EdgeInsets::Symmetric(12.0F, 0.0F)),
-         CrossAlign(CrossAxisAlignment::Center), Background(colors.surface_container)).Key("status-bar");
+         CrossAlign(CrossAxisAlignment::Center), Background(colors.surface)).Key("status-bar");
 }
 
 } // namespace folio

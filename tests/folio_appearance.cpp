@@ -22,6 +22,7 @@ using namespace folio;
 using namespace std::chrono_literals;
 
 namespace {
+using huxerui::richeditor::KeyCombination;
 
 void Check(bool condition, std::string message) {
   if (!condition) {

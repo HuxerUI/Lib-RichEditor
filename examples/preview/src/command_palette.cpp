@@ -15,6 +15,7 @@ using namespace huxerui::richeditor;
 namespace l10n = app::strings;
 
 namespace folio {
+using huxerui::richeditor::KeyCombination;
 namespace {
 
 using MatchRank = std::pair<int, std::size_t>;

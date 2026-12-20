@@ -189,6 +189,12 @@ ThemeDefinition FolioTheme(const ThemePreset& preset) {
       .indication = theme.interactions.indication,
   });
   definition.Set(DividerStyle{.color = colors.outline});
+  definition.Set(ScrollBarStyle{
+      .thickness = 3.0F,
+      .margin = 2.0F,
+      .corner_radius = 1.5F,
+      .thumb_color = WithOpacity(colors.on_surface_variant, 0.38F),
+  });
   definition.Set(MenuStyle{
       .background = colors.surface,
       .foreground = colors.on_surface,

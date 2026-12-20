@@ -1142,6 +1142,8 @@ private:
   std::uint64_t observed_decoration_revision_ = 0;
   std::uint64_t observed_inline_revision_ = 0;
   std::uint64_t observed_image_revision_ = 0;
+  mutable std::optional<RichDocument> semantic_document_;
+  mutable std::string semantic_text_;
   ScrollMetrics observed_scroll_;
   std::optional<AlignedReveal> aligned_reveal_;
   bool focused_ = false;
@@ -1741,7 +1743,13 @@ void PaintTables(PaintContext& paint, const EditorLayout& layout, Rect visible) 
   const auto& colors = layout.Theme().colors;
   auto rule = colors.outline;
   rule.alpha *= 0.55F;
-  for (const auto& table : layout.Tables()) {
+  const auto& tables = layout.Tables();
+  const auto first = std::ranges::lower_bound(tables, visible.y, {}, [](const EditorLayout::TableGrid& table) {
+    return table.viewport.y + table.viewport.height;
+  });
+  const auto [first_row, last_row] = layout.VisibleRows(visible.y, visible.y + visible.height);
+  for (auto current = first; current != tables.end() && current->viewport.y <= visible.y + visible.height; ++current) {
+    const auto& table = *current;
     const auto& bounds = table.viewport;
     if (!bounds.Intersects(visible)) {
       continue;
@@ -1754,7 +1762,9 @@ void PaintTables(PaintContext& paint, const EditorLayout& layout, Rect visible) 
       paint.DrawRect({bounds.x, bounds.y, bounds.width, rows[table.first].Bottom() - bounds.y},
                      colors.surface_container_highest);
     }
-    for (std::size_t row = 1; row < table.rows; ++row) {
+    const auto start = std::max<std::size_t>(1, (std::max(first_row, table.first) - table.first) / table.columns);
+    const auto stop = std::min(table.rows, (last_row - table.first + table.columns - 1) / table.columns);
+    for (auto row = start; row < stop; ++row) {
       const float y = rows[table.first + row * table.columns].Top();
       if (y >= visible.y && y < visible.y + visible.height) {
         paint.DrawRect({bounds.x, y - 0.5F, bounds.width, 1.0F}, rule);
@@ -1841,18 +1851,25 @@ void EditorExtension::PaintAboveContent(const ViewNode& node, PaintContext& pain
   paint.PushTransform({.translate_x = bounds.x, .translate_y = bounds.y - scroll.offset});
   const Rect visible{0.0F, scroll.offset, bounds.width, bounds.height};
   const auto quote_color = style.quote_rule_color.value_or(colors.outline);
-  for (const auto& rule : layout.QuoteRules()) {
+  const auto [first, last] = layout.VisibleRows(scroll.offset - style.block_spacing,
+                                               scroll.offset + bounds.height + style.block_spacing);
+  std::vector<std::size_t> quote_rules;
+  for (auto i = first; i < last; ++i) {
+    const auto& rules = layout.Rows()[i].quote_rules;
+    quote_rules.insert(quote_rules.end(), rules.begin(), rules.end());
+  }
+  std::ranges::sort(quote_rules);
+  const auto duplicates = std::ranges::unique(quote_rules);
+  quote_rules.erase(duplicates.begin(), duplicates.end());
+  for (const auto index : quote_rules) {
+    const auto& rule = layout.QuoteRules()[index];
     if (rule.Intersects(visible)) {
       paint.DrawRect(rule, quote_color, CornerRadii{rule.width / 2.0F});
     }
   }
   PaintTables(paint, layout, visible);
-  for (std::size_t index = 0; index < layout.Rows().size(); ++index) {
+  for (auto index = first; index < last; ++index) {
     const auto& row = layout.Rows()[index];
-    if (row.Bottom() + style.block_spacing < scroll.offset ||
-        row.Top() - style.block_spacing > scroll.offset + bounds.height) {
-      continue;
-    }
     if (row.custom) {
       const auto& box = *row.custom;
       paint.DrawRect(box.bounds, colors.surface_container_low, CornerRadii{8.0F});
@@ -1974,12 +1991,12 @@ void EditorExtension::PaintAboveContent(const ViewNode& node, PaintContext& pain
   } else {
     auto selection_color = accent;
     selection_color.alpha *= node.IsFocused() ? 0.27F : 0.16F;
-    for (const auto& rect : layout.Ranges(document, selection.Range())) {
+    for (const auto& rect : layout.Ranges(document, selection.Range(), visible)) {
       paint.DrawRect(rect, selection_color);
     }
   }
   if (const auto composition = editor_->CompositionRange()) {
-    for (const auto& rect : layout.Ranges(document, *composition)) {
+    for (const auto& rect : layout.Ranges(document, *composition, visible)) {
       paint.DrawRect({rect.x, rect.y + rect.height - 1.5F, rect.width, 1.5F}, accent);
     }
   }
@@ -2002,8 +2019,12 @@ void EditorExtension::PaintAboveContent(const ViewNode& node, PaintContext& pain
 void EditorExtension::BuildSemantics(SemanticBuilder& builder) const {
   const auto& document = editor_->VisibleDocument();
   const bool read_only = editor_->IsReadOnly();
+  if (!semantic_document_ || !DocumentAccess::Same(*semantic_document_, document)) {
+    semantic_text_ = TextSlice(document, {0, DocumentAccess::Get(document).index.Length()});
+    semantic_document_ = document;
+  }
   builder.SetOwner({.role = SemanticRole::TextField, .label = "Document",
-                    .value = TextSlice(document, {0, DocumentAccess::Get(document).index.Length()}),
+                    .value = semantic_text_,
                     .read_only = read_only,
                     .text_selection = editor_->SelectionOffsets().Range()});
   if (!read_only) {
@@ -2014,7 +2035,7 @@ void EditorExtension::BuildSemantics(SemanticBuilder& builder) const {
     const auto& leaves = DocumentAccess::Get(document).index;
     const auto& rows = client_->Layout().Rows();
     const bool task_enabled = !read_only && !editor_->CompositionRange();
-    for (std::size_t i = 0; i < leaves.LeafCount(); ++i) {
+    for (const auto i : client_->Layout().SemanticRows()) {
       const auto& row = rows[i];
       for (const auto& marker : row.markers) {
         if (marker.task) {

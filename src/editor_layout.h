@@ -3,6 +3,7 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include <huxerui/richeditor/style.h>
@@ -158,6 +159,7 @@ public:
     TextLayout layout;
     InlineOffsets offsets;
     std::vector<ListMarker> markers;
+    std::vector<std::size_t> quote_rules;
     std::optional<Rect> code_bounds;
     std::optional<CodeHeader> code_header;
     std::vector<InlineBackground> inline_backgrounds;
@@ -216,6 +218,10 @@ public:
   /// One content-local rule spanning each quote's descendant rows.
   const std::vector<Rect>& QuoteRules() const { return quote_rules_; }
   const std::vector<TableGrid>& Tables() const { return tables_; }
+  /// Half-open row interval intersecting a vertical content band, including shared image and table rows.
+  std::pair<std::size_t, std::size_t> VisibleRows(float top, float bottom) const;
+  /// Rows with virtual accessibility children, retained independently of the visible paint interval.
+  const std::vector<std::size_t>& SemanticRows() const { return semantic_rows_; }
 
   /// Resolved text origin and clipped cell bounds after horizontal table scrolling.
   Point Origin(const Row& row) const;
@@ -238,7 +244,8 @@ public:
   /// Resolves a document position and affinity to a content-local caret rectangle.
   Rect Caret(const RichDocument& document, TextPosition position) const;
   /// Returns selection or composition fragments for a document range, including selected block separators.
-  std::vector<Rect> Ranges(const RichDocument& document, TextRange range) const;
+  std::vector<Rect> Ranges(const RichDocument& document, TextRange range,
+                           std::optional<Rect> visible = std::nullopt) const;
   std::vector<Rect> TextFragments(const Row& row, TextRange range) const;
 
 private:
@@ -275,6 +282,7 @@ private:
   std::optional<RichDocument> document_;
   std::unordered_map<BlockId, CachedLayout> cache_;
   std::vector<Row> rows_;
+  std::vector<std::size_t> semantic_rows_;
   std::vector<Rect> quote_rules_;
   std::vector<TableGrid> tables_;
   ThemeSpec theme_;

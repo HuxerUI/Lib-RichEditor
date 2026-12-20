@@ -14,6 +14,7 @@
 
 #include "../examples/preview/src/formula.h"
 #include "../src/editor_session.h"
+#include "../src/editor_layout.h"
 
 using namespace huxerui;
 using namespace huxerui::richeditor;
@@ -2722,6 +2723,121 @@ void TallImageScrolling() {
   initial_image_resolver.reset();
 }
 
+void VisibleDocumentBands() {
+  using namespace huxerui::richeditor::detail;
+  static const auto document = [] {
+    std::string markdown;
+    for (int i = 0; i < 2000; ++i) {
+      markdown += "Paragraph " + std::to_string(i) + "\n\n";
+    }
+    for (int i = 0; i < 300; ++i) {
+      markdown += "Line in one long paragraph  \n";
+    }
+    markdown += "\n";
+    markdown += "> Outer quote\n>\n> > Inner quote\n> >\n> > Another line\n\n"
+                "| First | Second |\n| --- | --- |\n| Short | A longer cell that wraps over several lines in a narrow column |\n"
+                "| Last | Cell |\n\n![First](one.png)\n\n![Second](two.png)\n\n- [ ] Task\n\n```cpp\nint value;\n```";
+    const auto imported = MarkdownCodec().Import(markdown);
+    Check(imported.document.has_value(), "The long-document layout fixture imports");
+    auto blocks = std::vector<Block>(imported.document->Blocks().begin(), imported.document->Blocks().end());
+    for (auto& block : blocks) {
+      if (block.Data().image) {
+        auto data = block.Data();
+        data.image->width = 80.0F;
+        block = Block(std::move(data));
+      }
+    }
+    return RichDocument::Create(std::move(blocks));
+  }();
+  static EditorLayout layout;
+  const Application app([]() -> View {
+    layout.Prepare(UseTextMeasurer(), document, 320.0F, UseTheme(), {}, "en", {}, 0, {}, {}, {}, 0, {});
+    return View{};
+  }, {.show_debug_overlay = false});
+  UiTest ui(app);
+  const auto& rows = layout.Rows();
+  Check(std::ranges::is_sorted(rows, {}, &EditorLayout::Row::Top) &&
+            std::ranges::is_sorted(rows, {}, &EditorLayout::Row::Bottom),
+        "Shared image bands and variable-height table cells keep vertical row bounds ordered");
+  const auto length = DocumentAccess::Get(document).index.Length();
+  const auto full_selection = layout.Ranges(document, {0, length});
+  std::vector<float> positions;
+  for (const auto anchor : {0u, 1000u, 1999u, 2000u, 2002u, static_cast<unsigned>(rows.size() - 1)}) {
+    positions.push_back(rows[anchor].Top() + 1.0F);
+  }
+  positions.push_back((rows[2000].Top() + rows[2000].Bottom()) / 2.0F);
+  positions.push_back(rows[2000].Bottom() - 70.0F);
+  for (const auto top : positions) {
+    const Rect band{0.0F, top, 320.0F, 70.0F};
+    const auto [first, last] = layout.VisibleRows(band.y, band.y + band.height);
+    std::vector<std::size_t> expected;
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+      if (rows[i].Bottom() >= band.y && rows[i].Top() <= band.y + band.height) {
+        expected.push_back(i);
+      }
+    }
+    Check(!expected.empty() && first == expected.front() && last == expected.back() + 1 && last - first < 20,
+          "A distant viewport includes every intersecting row without the document prefix");
+    const auto clipped = layout.Ranges(document, {0, length}, band);
+    Check(clipped.size() < 40, "A full-document selection only paints nearby lines, including inside a long paragraph");
+    const auto intersections = [band](const std::vector<Rect>& rects) {
+      std::vector<Rect> result;
+      for (const auto rect : rects) {
+        if (rect.Intersects(band)) {
+          result.push_back(rect.Intersection(band));
+        }
+      }
+      return result;
+    };
+    Check(intersections(clipped) == intersections(full_selection),
+          "Viewport-limited selection painting preserves the visible portion of a full-document selection");
+  }
+  Check(layout.SemanticRows().size() < 10, "Plain paragraphs do not require virtual accessibility children");
+}
+
+void FixedViewportPadding() {
+  using namespace huxerui::richeditor::detail;
+  static const auto document = [] {
+    std::vector<Block> blocks;
+    for (int i = 0; i < 100; ++i) {
+      blocks.emplace_back(BlockData{.text = "Viewport paragraph " + std::to_string(i)});
+    }
+    return RichDocument::Create(std::move(blocks));
+  }();
+  const Application app([]() -> View {
+    const auto editor = UseRichEditor(document);
+    controller = editor;
+    return RichEditor(editor, {.style = {.content_padding = EdgeInsets{}}})
+        .With(Padding(EdgeInsets{.top = 20.0F, .right = 12.0F, .bottom = 24.0F, .left = 12.0F}),
+              Semantics{.identifier = "padded-editor"});
+  }, {.show_debug_overlay = false});
+  UiTest ui(app, {.viewport = {420.0F, 300.0F}});
+  const auto article = ui.FindSemantics(UiSemanticSelector::Identifier("padded-editor"));
+  const auto scroll = article.Find(UiSemanticSelector::Role(SemanticRole::ScrollView));
+  const auto viewport = scroll.One().bounds;
+  Check(viewport == Rect{12.0F, 20.0F, 396.0F, 256.0F}, "Fixed padding insets the actual scrolling viewport");
+  Check(controller->RevealTextRange(document.Blocks()[50], {0, 1}, ScrollAlignment::Start),
+        "A search result can be revealed inside a padded viewport");
+  ui.Pump();
+  Check(scroll.One().bounds == viewport && controller->ViewportLocation(0.0F)->root_block_index == 50,
+        "Revealing distant text retains the fixed top and bottom padding");
+  ui.TapAt({viewport.x + 2.0F, viewport.y + 8.0F});
+  const auto start = DocumentAccess::Get(document).index.At(50).start;
+  Check(ui.ActiveTextInput() && ui.ActiveTextInput()->selection.active >= start &&
+            ui.ActiveTextInput()->selection.active <= start + 1,
+        "Hit testing uses the same padded viewport origin after scrolling");
+  Accept(ui, {{.kind = TextInputCommandKind::UpdateComposition, .text = "ni"}});
+  Check(controller->Document() == document && ui.ActiveTextInput()->composition && scroll.One().bounds == viewport,
+        "IME preedit preserves the document snapshot and fixed viewport");
+  Accept(ui, {{.kind = TextInputCommandKind::CancelComposition}});
+  Check(article.One().value == TextSlice(document, {0, DocumentAccess::Get(document).index.Length()}),
+        "Accessibility still exposes the complete document after scrolling and cancelling preedit");
+  controller->Execute(SelectAll{});
+  ui.Pump();
+  Check(article.One().text_selection == TextRange{0, DocumentAccess::Get(document).index.Length()},
+        "Culling selection paint does not truncate the actual selection");
+}
+
 void RevealTextRange() {
   static const auto document = [] {
     std::string markdown;
@@ -2896,6 +3012,9 @@ int main() {
     ImageWorkflow();
     controller.reset();
     TallImageScrolling();
+    controller.reset();
+    VisibleDocumentBands();
+    FixedViewportPadding();
     controller.reset();
     RevealTextRange();
     controller.reset();
