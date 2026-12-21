@@ -2,6 +2,12 @@
 
 A C++20 rich-text editor for HuxerUI 0.4.0. It supports paragraphs, headings, nested lists and quotes, code blocks, editable tables, images, links, and inline formatting. One editing session owns selection, IME composition, and undo/redo across the entire document.
 
+## Showcase
+
+![In Draftspan, a writer makes the opening sentence bold, checks off two tasks, and selects a table cell](docs/showcase/field-notes.webp)
+
+[Draftspan](examples/preview) opens these Markdown field notes as an editable document. The outline follows the headings, and the same editor handles the quotation, observation table, task list, and highlighted C++ block.
+
 ## Use in a HuxerUI app
 
 ```cmake
