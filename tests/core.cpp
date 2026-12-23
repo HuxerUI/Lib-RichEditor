@@ -140,7 +140,7 @@ void ClipboardFragments() {
             PasteFragment(image, {0, 1}, heading_fragment, replacing).document == heading_fragment.content,
         "A selected atomic block can be replaced by a rich fragment");
 
-  const ClipboardItem html{.text = "fallback",
+  const TransferItem html{.text = "fallback",
       .html = "<b>A🙂</b><em>B</em><br><u><s>C</s></u><a href=\"https://example.org\">D</a>"};
   const auto formatted = html.ToAttributedText();
   Check(formatted.Succeeded(), "Decode public rich clipboard HTML");

@@ -1,6 +1,6 @@
 #pragma once
 
-#include <huxerui/clipboard.h>
+#include <huxerui/transfer.h>
 #include <huxerui/richeditor.h>
 
 namespace huxerui::richeditor::detail {
@@ -16,7 +16,7 @@ struct ClipboardFragment {
 
 std::vector<std::string> ClipboardAttachmentReferences(const RichDocument& document);
 bool IsPlainClipboardSelection(const DocumentFragment& fragment);
-ClipboardItem ClipboardRepresentations(std::string plain, const std::optional<DocumentFragment>& fragment);
+TransferItem ClipboardRepresentations(std::string plain, const std::optional<DocumentFragment>& fragment);
 DocumentFragment FragmentFromAttributedText(const AttributedText& text);
 std::optional<Bytes> EncodeClipboardFragment(const DocumentFragment& fragment);
 std::optional<std::size_t> ClipboardAttachmentBudget(std::size_t fragment_size, std::span<const std::string> references);

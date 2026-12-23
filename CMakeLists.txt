@@ -96,7 +96,7 @@ if (NOT TARGET HuxerUI::Markdown)
         set(HUXERUI_MARKDOWN_BUILD_VIEW OFF)
         FetchContent_Declare(richeditor_markdown
                 GIT_REPOSITORY https://github.com/HuxerUI/Lib-Markdown.git
-                GIT_TAG 247ed949f571c186aeffb1d57db4c4b7407538e0
+                GIT_TAG f1984ad166b187d7c4911860d3dfb51413afd703
         )
         FetchContent_MakeAvailable(richeditor_markdown)
     endfunction()
@@ -114,11 +114,6 @@ if (NOT TARGET nlohmann_json::nlohmann_json)
 endif ()
 target_link_libraries(huxerui_richeditor PRIVATE HuxerUI::Markdown nlohmann_json::nlohmann_json)
 include(cmake/SweetLine.cmake)
-if (TARGET HuxerUI::huxerui_static)
-    target_link_libraries(huxerui_richeditor PUBLIC HuxerUI::huxerui_static)
-else ()
-    target_link_libraries(huxerui_richeditor PUBLIC HuxerUI::huxerui)
-endif ()
 target_compile_features(huxerui_richeditor PUBLIC cxx_std_20)
 
 if (HUXERUI_RICHEDITOR_BUILD_TESTS)

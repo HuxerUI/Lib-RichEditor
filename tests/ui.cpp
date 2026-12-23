@@ -1655,6 +1655,7 @@ void CodeLanguagePicker() {
   ui.Pump(std::chrono::milliseconds(220));
   ui.Find(UiSelector::Text("C++")).Tap();
   ui.Pump(std::chrono::milliseconds(220));
+  ui.Pump();
   const auto changed = controller->Document();
   Check(std::ranges::equal(changed.Blocks().first(changed.Blocks().size() - 1),
                           initial.Blocks().first(initial.Blocks().size() - 1)) &&
@@ -1674,6 +1675,7 @@ void CodeLanguagePicker() {
   Check(controller->Document().Blocks().back().Data().fence_info == "text keep-this",
         "The accessible picker can switch to plain text");
   ui.Pump(std::chrono::milliseconds(220));
+  ui.Pump();
   ui.PressKey(Key::ArrowRight);
   Check(ui.ActiveTextInput() && ui.ActiveTextInput()->selection == TextSelection{1, 1} &&
             ui.FindSemantics(UiSemanticSelector::Label("Code language, Plain text")).One().bounds.y > 440.0F,
@@ -1782,6 +1784,7 @@ void PresentationExtensions() {
   ui.Pump(std::chrono::milliseconds(220));
   ui.Find(UiSelector::Text("Script")).Tap();
   ui.Pump(std::chrono::milliseconds(220));
+  ui.Pump();
   ui.PumpUntil([&] { return ui.CaptureSnapshot().ToString().find("green=0.670588") != std::string::npos; });
   Check(controller->Document().Blocks().back().Data().fence_info == "script keep" &&
             ui.CaptureSnapshot().ToString().find("green=0.694118") == std::string::npos,
@@ -2089,20 +2092,46 @@ code
   Check(before && after && before->session_id == after->session_id && before->selection == after->selection &&
             before->composition == after->composition && after->composition && controller->Document() == committed,
         "A style update preserves the input session, selection, preedit, and committed document");
+  const auto find_uniform_corner_radii = [](std::string_view text, std::string_view value,
+                                            std::size_t from = 0) -> std::size_t {
+    constexpr std::string_view header = "corner_radii {\n";
+    for (auto pos = text.find(header, from); pos != std::string_view::npos;
+         pos = text.find(header, pos + header.size())) {
+      auto cursor = pos + header.size();
+      bool matched = true;
+      for (const std::string_view field : {"top_left=", "top_right=", "bottom_right=", "bottom_left="}) {
+        const auto indent = text.find_first_not_of(' ', cursor);
+        if (indent == std::string_view::npos || !text.substr(indent).starts_with(field)) {
+          matched = false;
+          break;
+        }
+        cursor = indent + field.size();
+        if (!text.substr(cursor).starts_with(value) || cursor + value.size() >= text.size() ||
+            text[cursor + value.size()] != '\n') {
+          matched = false;
+          break;
+        }
+        cursor += value.size() + 1;
+      }
+      if (matched) {
+        return pos;
+      }
+    }
+    return std::string_view::npos;
+  };
   const auto render = ui.CaptureSnapshot().ToString();
   Check(render.find("green=0.796078") != std::string::npos && render.find("size=20.000000") != std::string::npos,
         "The mounted editor applies the viewport background and font overrides");
-  const std::string_view inline_corner = "corner_radius=3.000000";
-  const auto first_corner = render.find(inline_corner);
+  const auto first_corner = find_uniform_corner_radii(render, "3.000000");
   Check(first_corner != std::string::npos &&
-            render.find(inline_corner, first_corner + inline_corner.size()) != std::string::npos &&
-            render.find("corner_radius=9.000000") != std::string::npos,
+            find_uniform_corner_radii(render, "3.000000", first_corner + 1) != std::string::npos &&
+            find_uniform_corner_radii(render, "9.000000") != std::string::npos,
         "Wrapped inline code and fenced code use their configured corner radii");
-  const std::string_view quote_corner = "corner_radius=1.750000";
-  const auto outer_rule = render.find(quote_corner);
+  const auto outer_rule = find_uniform_corner_radii(render, "1.750000");
   Check(outer_rule != std::string::npos, "The quote uses its configured rule width");
-  const auto inner_rule = render.find(quote_corner, outer_rule + quote_corner.size());
-  Check(inner_rule != std::string::npos && render.find(quote_corner, inner_rule + quote_corner.size()) == std::string::npos,
+  const auto inner_rule = find_uniform_corner_radii(render, "1.750000", outer_rule + 1);
+  Check(inner_rule != std::string::npos &&
+            find_uniform_corner_radii(render, "1.750000", inner_rule + 1) == std::string::npos,
         "Each quote has one continuous rule, including the nested quote");
   Accept(ui, {{.kind = TextInputCommandKind::CancelComposition}});
   Check(controller->Execute(Undo{}) && controller->Document() == initial, "Style updates preserve undo history");
@@ -2202,7 +2231,25 @@ void InlineCodePadding() {
   UiTest ui(app, {.viewport = {240.0F, 160.0F}});
   const auto code_bounds = [&] {
     const auto render = ui.CaptureSnapshot().ToString();
-    const auto radius = render.find("corner_radius=7.000000");
+    std::size_t radius = std::string::npos;
+    constexpr std::string_view header = "corner_radii {\n";
+    for (auto pos = render.find(header); pos != std::string::npos; pos = render.find(header, pos + header.size())) {
+      auto cursor = pos + header.size();
+      bool matched = true;
+      for (const std::string_view field : {"top_left=7.000000\n", "top_right=7.000000\n",
+                                           "bottom_right=7.000000\n", "bottom_left=7.000000\n"}) {
+        const auto indent = render.find_first_not_of(' ', cursor);
+        if (indent == std::string::npos || std::string_view(render).substr(indent).starts_with(field) == false) {
+          matched = false;
+          break;
+        }
+        cursor = indent + field.size();
+      }
+      if (matched) {
+        radius = pos;
+        break;
+      }
+    }
     Check(radius != std::string::npos, "Inline code background is drawn");
     const auto field = [&](std::string_view name) {
       const auto offset = render.rfind(name, radius);

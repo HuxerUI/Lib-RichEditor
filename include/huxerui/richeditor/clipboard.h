@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include <huxerui/clipboard.h>
+#include <huxerui/transfer.h>
 
 namespace huxerui::richeditor {
 

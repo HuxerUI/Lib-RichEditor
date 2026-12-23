@@ -168,24 +168,32 @@ ThemeDefinition FolioTheme(const ThemePreset& preset) {
 
   auto definition = MaterialThemeDefinition(theme);
   definition.Set(ButtonStyle{
-      .background = colors.surface_container_high,
+      .normal = {
+          .background = colors.surface_container_high,
+          .corner_radii = CornerRadii{shape.medium},
+      },
+      .disabled = {
+          .background = WithOpacity(colors.on_surface, 0.06F),
+          .foreground = WithOpacity(colors.on_surface, 0.42F),
+      },
       .label_style = TextStyle{
           Font::FromFamily(theme.typography.family, theme.typography.label_large).WithWeight(FontWeight::Medium),
           colors.on_surface},
-      .disabled_background = WithOpacity(colors.on_surface, 0.06F),
-      .disabled_label = WithOpacity(colors.on_surface, 0.42F),
       .padding = EdgeInsets::Symmetric(12.0F, 6.0F),
       .minimum_height = 34.0F,
-      .corner_radii = CornerRadii{shape.medium},
       .indication = theme.interactions.indication,
   });
   definition.Set(IconButtonStyle{
-      .foreground = colors.on_surface_variant,
-      .disabled_foreground = WithOpacity(colors.on_surface_variant, 0.44F),
+      .normal = {
+          .foreground = colors.on_surface_variant,
+          .corner_radii = CornerRadii{14.0F},
+      },
+      .disabled = {
+          .foreground = WithOpacity(colors.on_surface_variant, 0.44F),
+      },
       .icon_size = control_icon_size,
       .minimum_interactive_size = 30.0F,
       .state_layer_size = 28.0F,
-      .corner_radius = 14.0F,
       .indication = theme.interactions.indication,
   });
   definition.Set(DividerStyle{.color = colors.outline});
@@ -196,7 +204,11 @@ ThemeDefinition FolioTheme(const ThemePreset& preset) {
       .thumb_color = WithOpacity(colors.on_surface_variant, 0.38F),
   });
   definition.Set(MenuStyle{
-      .background = colors.surface,
+      .surface = {
+          .background = colors.surface,
+          .corner_radii = CornerRadii{shape.medium},
+          .shadow = Shadow{Color::Rgb(0, 0, 0, 0.2F), {}, 16.0F, 0.0F},
+      },
       .foreground = colors.on_surface,
       .icon_tint = colors.on_surface_variant,
       .item_indication = theme.interactions.indication,
@@ -206,7 +218,6 @@ ThemeDefinition FolioTheme(const ThemePreset& preset) {
       .content_padding = EdgeInsets::All(5.0F),
       .item_padding = EdgeInsets::Symmetric(10.0F, 6.0F),
       .icon_size = control_icon_size,
-      .corner_radii = CornerRadii{shape.medium},
       .minimum_item_height = 33.0F,
   });
   definition.Set(TreeViewStyle{
@@ -221,9 +232,11 @@ ThemeDefinition FolioTheme(const ThemePreset& preset) {
       .indication = theme.interactions.indication,
   });
   definition.Set(DrawerStyle{
-      .background = colors.surface_container_low,
+      .surface = {
+          .background = colors.surface_container_low,
+          .shadow = Shadow{Color::Transparent()},
+      },
       .scrim = colors.scrim,
-      .shadow = Shadow{Color::Transparent()},
       .preferred_width = 248.0F,
       .minimum_width = 180.0F,
       .corner_radius = shape.large,

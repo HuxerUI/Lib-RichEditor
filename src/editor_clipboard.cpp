@@ -233,10 +233,10 @@ bool IsPlainClipboardSelection(const DocumentFragment& fragment) {
   });
 }
 
-ClipboardItem ClipboardRepresentations(std::string plain, const std::optional<DocumentFragment>& fragment) {
+TransferItem ClipboardRepresentations(std::string plain, const std::optional<DocumentFragment>& fragment) {
   try {
     if (fragment) {
-      return ClipboardItem::FromAttributedText(ClipboardText(fragment->content, plain));
+      return TransferItem::FromAttributedText(ClipboardText(fragment->content, plain));
     }
   } catch (const std::invalid_argument&) {
   } catch (const std::length_error&) {

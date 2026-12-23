@@ -263,7 +263,7 @@ View CommandPalette(DialogContext context, CommandPaletteOptions options) {
   };
   const float header_height = IsMobilePlatform() ? 44.0F : 40.0F;
   auto field_style = UseEnvironment<TextFieldStyle>();
-  field_style.show_label = false;
+  field_style.label_placement = TextFieldLabelPlacement::Hidden;
   field_style.padding = EdgeInsets::Symmetric(12.0F, 8.0F);
   field_style.leading_icon_size = 16.0F;
   field_style.outlined = {
@@ -288,7 +288,7 @@ View CommandPalette(DialogContext context, CommandPaletteOptions options) {
   auto close_style = UseEnvironment<IconButtonStyle>();
   close_style.minimum_interactive_size = header_height;
   close_style.state_layer_size = header_height;
-  close_style.corner_radius = theme.shapes.medium;
+  close_style.normal.corner_radii = CornerRadii{theme.shapes.medium};
   const auto close = IconButton(app::images::close, l10n::close_palette).OnClick([context] { context.Dismiss(); })
       .With(Frame{.width = header_height, .height = header_height}, Background(colors.surface_container_high),
             CornerRadius(theme.shapes.medium), Tooltip(l10n::close_palette), Semantics{.identifier = "palette-close"});

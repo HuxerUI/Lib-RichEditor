@@ -2710,7 +2710,7 @@ void WorkbenchActions::WriteNew(Save request, WriteKind kind, std::string name, 
                                                .content_types = {"application/json"}},
     };
     Launch(true, [self = *this, request, staged, options]() -> Task<void> {
-      const bool exported = co_await self.picker->SaveFileAsync(staged, options);
+      const bool exported = (co_await self.picker->SaveFileAsync(staged, options)).saved;
       (void)co_await staged.DeleteAsync();
       self.Status(request->tab, exported ? l10n::exported_copy : l10n::export_unsuccessful);
       self.FinishSave(request, false);
@@ -4059,7 +4059,7 @@ View WorkbenchBar(WorkbenchActions actions, bool desktop) {
     auto icons = UseEnvironment<IconButtonStyle>();
     icons.minimum_interactive_size = control_size;
     icons.state_layer_size = 36.0F;
-    icons.corner_radius = 18.0F;
+    icons.normal.corner_radii = CornerRadii{18.0F};
     bar = ProvideEnvironment(icons, bar);
   }
   return Column {std::move(bar)}.With(CrossAlign(CrossAxisAlignment::Stretch), Background(colors.surface_container_low));

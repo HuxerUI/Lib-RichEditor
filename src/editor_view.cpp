@@ -5,7 +5,7 @@
 #include <stdexcept>
 
 #include <huxerui/app.h>
-#include <huxerui/clipboard.h>
+#include <huxerui/transfer.h>
 #include <huxerui/gesture.h>
 #include <huxerui/lifecycle.h>
 #include <huxerui/paint.h>
@@ -422,11 +422,11 @@ private:
   void StartClipboardWrite(TextEditingAction action);
   static Task<void> WriteWithAttachments(std::shared_ptr<EditorClient> self, std::shared_ptr<Clipboard> clipboard,
                                          ClipboardEdit edit, std::vector<std::string> references,
-                                         std::size_t byte_budget, ClipboardItem item, Bytes payload);
+                                         std::size_t byte_budget, TransferItem item, Bytes payload);
   static Task<void> FinishClipboardWrite(std::shared_ptr<EditorClient> self, std::shared_ptr<Clipboard> clipboard,
-                                         ClipboardEdit edit, ClipboardItem fallback, Task<bool> operation);
+                                         ClipboardEdit edit, TransferItem fallback, Task<bool> operation);
   static Task<void> FinishClipboardPaste(std::shared_ptr<EditorClient> self, ClipboardEdit edit, bool plain_only,
-                                         Task<IoResult<ClipboardItem>> operation);
+                                         Task<IoResult<TransferItem>> operation);
 
   // Language changes and popup focus restoration leave this editing position intact.
   struct BlockControl {
@@ -510,9 +510,9 @@ void EditorClient::StartClipboardWrite(TextEditingAction action) {
   const bool plain_cut = action == TextEditingAction::Cut && fragment && IsPlainClipboardSelection(*fragment);
   const bool can_write_fragment = SupportsClipboardFragmentWrite();
   const bool oversized_text = plain.size() > clipboard_text_limit;
-  ClipboardItem item;
+  TransferItem item;
   if (!oversized_text) {
-    item = plain_cut && !can_write_fragment ? ClipboardItem{.text = std::move(plain)}
+    item = plain_cut && !can_write_fragment ? TransferItem{.text = std::move(plain)}
                                            : ClipboardRepresentations(std::move(plain), fragment);
   }
   auto failure = oversized_text ? Reason::TooLarge : Reason::UnsupportedFormat;
@@ -554,7 +554,7 @@ void EditorClient::StartClipboardWrite(TextEditingAction action) {
   if (plain_cut) {
     item.html.reset();
   }
-  ClipboardItem fallback{.text = item.html ? item.text : std::nullopt};
+  TransferItem fallback{.text = item.html ? item.text : std::nullopt};
   auto operation = clipboard->WriteItemAsync(std::move(item));
   tasks.Launch(FinishClipboardWrite(shared_from_this(), clipboard, edit, std::move(fallback), std::move(operation)));
 }
@@ -562,7 +562,7 @@ void EditorClient::StartClipboardWrite(TextEditingAction action) {
 Task<void> EditorClient::WriteWithAttachments(std::shared_ptr<EditorClient> self, std::shared_ptr<Clipboard> clipboard,
                                              ClipboardEdit edit, std::vector<std::string> references,
                                              std::size_t byte_budget,
-                                             ClipboardItem item, Bytes payload) {
+                                             TransferItem item, Bytes payload) {
   using Reason = ClipboardWriteFailureReason;
   const bool cut = edit.action == TextEditingAction::Cut;
   if (!self->ClipboardWriteCurrent(edit)) {
@@ -587,7 +587,7 @@ Task<void> EditorClient::WriteWithAttachments(std::shared_ptr<EditorClient> self
       self->clipboard_write_failed_({edit.action, *failure});
       co_return;
     }
-    ClipboardItem fallback{.text = item.html ? item.text : std::nullopt};
+    TransferItem fallback{.text = item.html ? item.text : std::nullopt};
     auto operation = clipboard->WriteItemAsync(std::move(item));
     co_await FinishClipboardWrite(self, clipboard, edit, std::move(fallback), std::move(operation));
     co_return;
@@ -596,15 +596,15 @@ Task<void> EditorClient::WriteWithAttachments(std::shared_ptr<EditorClient> self
   auto publication = item;
   publication.custom_formats.emplace(fragment_clipboard_type, std::move(payload));
   auto operation = clipboard->WriteItemAsync(std::move(publication));
-  co_await FinishClipboardWrite(self, clipboard, edit, cut ? ClipboardItem{} : std::move(item), std::move(operation));
+  co_await FinishClipboardWrite(self, clipboard, edit, cut ? TransferItem{} : std::move(item), std::move(operation));
 }
 
 Task<void> EditorClient::FinishClipboardWrite(std::shared_ptr<EditorClient> self, std::shared_ptr<Clipboard> clipboard,
-                                             ClipboardEdit edit, ClipboardItem fallback, Task<bool> operation) {
+                                             ClipboardEdit edit, TransferItem fallback, Task<bool> operation) {
   const bool cut = edit.action == TextEditingAction::Cut;
   bool published = co_await std::move(operation);
   if (!published && fallback.html && self->ClipboardWriteCurrent(edit)) {
-    ClipboardItem plain{.text = fallback.text};
+    TransferItem plain{.text = fallback.text};
     published = co_await clipboard->WriteItemAsync(std::move(fallback));
     fallback = std::move(plain);
   }
@@ -628,7 +628,7 @@ bool EditorClient::PasteFromClipboard(bool plain_only) {
     return false;
   }
   const auto edit = BeginClipboardEdit(TextEditingAction::Paste);
-  ClipboardReadOptions options{.html = !plain_only};
+  TransferFormats options{.text = true, .html = !plain_only};
   if (!plain_only) {
     options.custom_mime_types.emplace_back(fragment_clipboard_type);
   }
@@ -638,7 +638,7 @@ bool EditorClient::PasteFromClipboard(bool plain_only) {
 }
 
 Task<void> EditorClient::FinishClipboardPaste(std::shared_ptr<EditorClient> self, ClipboardEdit edit, bool plain_only,
-                                             Task<IoResult<ClipboardItem>> operation) {
+                                             Task<IoResult<TransferItem>> operation) {
   auto clipboard = co_await std::move(operation);
   if (!clipboard.Succeeded() || !self->ClipboardEditCurrent(edit) || self->editor_->IsReadOnly()) {
     co_return;
@@ -1184,8 +1184,12 @@ void EditorExtension::Update(ViewNode& node, const Surface& surface) {
   viewport_ = surface.viewport;
   ResetClient();
   scroll_input_ = std::make_shared<EditorViewport::ScrollInputHandler>([this, &node](const ScrollInputEvent& event) {
-    const float delta = event.delta_x == 0.0F && event.modifiers.shift ? event.delta_y : event.delta_x;
-    if (delta == 0.0F || (!event.modifiers.shift && std::abs(delta) < std::abs(event.delta_y)) ||
+    if (event.phase == ScrollPhase::Cancel) {
+      return false;
+    }
+    const bool shift_wheel = event.kind == ScrollInputKind::Wheel && event.delta_x == 0.0F && event.modifiers.shift;
+    const float delta = shift_wheel ? event.delta_y : event.delta_x;
+    if (delta == 0.0F || (!shift_wheel && std::abs(delta) < std::abs(event.delta_y)) ||
         !client_->HasGeometry()) {
       return false;
     }

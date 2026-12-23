@@ -540,7 +540,7 @@ View FindBar(State<TextEditingValue> query, ViewHandle focus, State<FindPanelSta
   const Frame button_size{.width = compact ? 32.0F : size, .height = size};
   const Frame toggle_size{.width = compact ? 36.0F : size, .height = size};
   auto style = UseEnvironment<TextFieldStyle>();
-  style.show_label = false;
+  style.label_placement = TextFieldLabelPlacement::Hidden;
   style.text_style.font = style.text_style.font.WithSize(theme.typography.body_medium);
   style.placeholder_style.font = style.placeholder_style.font.WithSize(theme.typography.body_medium);
   style.standard = {.border = Color::Transparent(), .hovered_border = Color::Transparent(),
