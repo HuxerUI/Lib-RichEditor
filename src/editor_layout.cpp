@@ -127,7 +127,7 @@ TextSpanStyle VisualStyle(Mark marks, bool link, const TextStyle& base, const Fo
     style.font_slant = FontSlant::Italic;
   }
   if (const auto fill = FillFor(marks, colors, editor_style); fill && !fill->UsesLayoutGeometry()) {
-    style.background = fill->color;
+    style.background = TextSpanBackground::Solid(fill->color);
   }
   if (Has(marks, Mark::Underline) || link) {
     decoration = decoration | TextDecoration::Underline;

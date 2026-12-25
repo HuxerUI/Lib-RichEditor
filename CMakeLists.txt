@@ -83,6 +83,16 @@ huxerui_add_resources(huxerui_richeditor
         NAMESPACE huxerui_richeditor
 )
 
+if (TARGET HuxerUI::Markdown)
+    huxerui_use_library(huxerui_richeditor TARGET HuxerUI::Markdown)
+else ()
+    huxerui_use_library(huxerui_richeditor
+            TARGET HuxerUI::Markdown
+            URL "https://github.com/HuxerUI/Lib-Markdown.git"
+            COMMIT "77011ea2911ccae0ac0c22f3baba35fd5bd08fa6"
+    )
+endif ()
+
 if (HUXERUI_LIBRARY_GRAPH_ONLY)
     return()
 endif ()
@@ -91,17 +101,6 @@ if (POLICY CMP0168)
     cmake_policy(SET CMP0168 NEW)
 endif ()
 include(FetchContent)
-if (NOT TARGET HuxerUI::Markdown)
-    function(richeditor_add_markdown_parser)
-        set(HUXERUI_MARKDOWN_BUILD_VIEW OFF)
-        FetchContent_Declare(richeditor_markdown
-                GIT_REPOSITORY https://github.com/HuxerUI/Lib-Markdown.git
-                GIT_TAG f1984ad166b187d7c4911860d3dfb51413afd703
-        )
-        FetchContent_MakeAvailable(richeditor_markdown)
-    endfunction()
-    richeditor_add_markdown_parser()
-endif ()
 if (POLICY CMP0135)
     cmake_policy(SET CMP0135 NEW)
 endif ()
@@ -112,7 +111,7 @@ if (NOT TARGET nlohmann_json::nlohmann_json)
     )
     FetchContent_MakeAvailable(nlohmann_json)
 endif ()
-target_link_libraries(huxerui_richeditor PRIVATE HuxerUI::Markdown nlohmann_json::nlohmann_json)
+target_link_libraries(huxerui_richeditor PRIVATE nlohmann_json::nlohmann_json)
 include(cmake/SweetLine.cmake)
 target_compile_features(huxerui_richeditor PUBLIC cxx_std_20)
 
@@ -122,4 +121,23 @@ if (HUXERUI_RICHEDITOR_BUILD_TESTS)
     endif ()
     enable_testing()
     add_subdirectory(tests)
+    function(_huxerui_richeditor_wire_test_resources)
+        get_property(lib_resource_target TARGET huxerui_richeditor PROPERTY HUXERUI_RESOURCE_TARGET)
+        if (NOT lib_resource_target OR NOT TARGET "${lib_resource_target}")
+            return()
+        endif ()
+        foreach (test_target IN ITEMS
+                richeditor_core_tests
+                richeditor_ui_tests
+                folio_appearance_tests
+                folio_command_palette_tests)
+            if (TARGET "${test_target}")
+                get_property(test_resource_target TARGET "${test_target}" PROPERTY HUXERUI_RESOURCE_TARGET)
+                if (test_resource_target AND TARGET "${test_resource_target}")
+                    add_dependencies("${test_resource_target}" "${lib_resource_target}")
+                endif ()
+            endif ()
+        endforeach ()
+    endfunction()
+    cmake_language(DEFER CALL _huxerui_richeditor_wire_test_resources)
 endif ()

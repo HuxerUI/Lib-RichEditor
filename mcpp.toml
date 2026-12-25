@@ -8,16 +8,17 @@ repo        = "https://github.com/HuxerUI/Lib-RichEditor"
 description = "Cross-platform rich-text document model, codecs, and editor view for HuxerUI"
 
 [package.metadata.huxerui]
-library   = "HuxerUI::RichEditor"
-namespace = "huxerui::richeditor"
-id        = "org.huxerui.lib.richeditor"
-resources = "resources"
+library            = "HuxerUI::RichEditor"
+namespace          = "huxerui::richeditor"
+id                 = "org.huxerui.lib.richeditor"
+resources          = "resources"
+resource_namespace = "huxerui_richeditor"
 
 [dependencies]
-huxerui.huxerui  = "0.9.0"
+huxerui.huxerui  = "0.9.5"
 huxerui.markdown = "0.3.1"
 nlohmann.json    = "3.12.0"
-compat.sweetline = "1.3.2"
+compat.sweetline = "2.0.1"
 
 [targets.richeditor]
 kind = "lib"

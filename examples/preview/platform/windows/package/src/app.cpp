@@ -253,7 +253,7 @@ View InstallerContent() {
             .With(
                 Padding(EdgeInsets::Symmetric(14.0F, 10.0F)),
                 Background(theme.colors.surface_container_low),
-                Border{.color = option_border},
+                Border(option_border),
                 CornerRadius(theme.shapes.medium)
             )
     );

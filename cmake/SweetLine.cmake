@@ -1,30 +1,6 @@
 include(FetchContent)
 
 function(richeditor_add_sweetline)
-    if (NOT TARGET SweetLine3p::Oniguruma)
-        if (NOT TARGET onig)
-            set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
-            set(BUILD_SHARED_LIBS OFF)
-            set(BUILD_TEST OFF)
-            set(INSTALL_DOCUMENTATION OFF)
-            set(CMAKE_POSITION_INDEPENDENT_CODE ON)
-            FetchContent_Declare(richeditor_oniguruma
-                    GIT_REPOSITORY https://github.com/kkos/oniguruma.git
-                    GIT_TAG 4ef89209a239c1aea328cf13c05a2807e5c146d1
-            )
-            FetchContent_MakeAvailable(richeditor_oniguruma)
-        endif ()
-
-        # SweetLine uses a nested include path for the Oniguruma public header.
-        set(onig_include "${CMAKE_CURRENT_BINARY_DIR}/sweetline-include")
-        file(CONFIGURE OUTPUT "${onig_include}/oniguruma/oniguruma.h" CONTENT "#include <oniguruma.h>\n")
-        add_library(richeditor_oniguruma_headers INTERFACE)
-        target_include_directories(richeditor_oniguruma_headers INTERFACE
-                "${onig_include}" "$<TARGET_PROPERTY:onig,INTERFACE_INCLUDE_DIRECTORIES>")
-        target_link_libraries(richeditor_oniguruma_headers INTERFACE onig)
-        add_library(SweetLine3p::Oniguruma ALIAS richeditor_oniguruma_headers)
-    endif ()
-
     set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
     set(SWEETLINE_BUILD_STATIC ON)
     set(SWEETLINE_BUILD_SHARED OFF)
@@ -34,12 +10,10 @@ function(richeditor_add_sweetline)
     set(SWEETLINE_BUILD_WASM_EMBIND OFF)
     FetchContent_Declare(richeditor_sweetline
             GIT_REPOSITORY https://github.com/FinalScave/SweetLine.git
-            GIT_TAG d4b0d08245a6c256fff50fff883e116c8226ec96
+            GIT_TAG 4cad47c3e17fd8539192c573d9ed84a0165c96b7
+            EXCLUDE_FROM_ALL
     )
     FetchContent_MakeAvailable(richeditor_sweetline)
-    if (TARGET sweetline_3p_catch2)
-        set_property(TARGET sweetline_3p_catch2 PROPERTY EXCLUDE_FROM_ALL ON)
-    endif ()
 
     # Embed the selected profiles so highlighting works without filesystem access at runtime.
     set(profiles "")

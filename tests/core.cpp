@@ -545,6 +545,8 @@ void DefaultHighlighting() {
           "Palette follows the background without changing the highlighted ranges");
   }
   Check(highlight(code.PlainText(), "plain", Color::White()).empty(), "Unsupported languages display as plain text");
+  Check(!highlight("<script>return 1;</script>", "html", Color::White()).empty(),
+        "HTML profile compiles with its JavaScript import");
 }
 
 void CustomBlockCodecs() {

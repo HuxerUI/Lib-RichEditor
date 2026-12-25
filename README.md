@@ -1,6 +1,6 @@
 # Lib-RichEditor
 
-A C++20 rich-text editor for HuxerUI 0.4.0. It supports paragraphs, headings, nested lists and quotes, code blocks, editable tables, images, links, and inline formatting. One editing session owns selection, IME composition, and undo/redo across the entire document.
+A C++20 rich-text editor for HuxerUI 0.9.5. It supports paragraphs, headings, nested lists and quotes, code blocks, editable tables, images, links, and inline formatting. One editing session owns selection, IME composition, and undo/redo across the entire document.
 
 ## Showcase
 

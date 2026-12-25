@@ -7,7 +7,7 @@
 #include <unordered_map>
 #include <utility>
 
-#include <sweetline/highlight.h>
+#include <sweetline/sweetline.h>
 
 #include "code_highlighting.h"
 
@@ -103,24 +103,39 @@ std::optional<Color> TokenColor(std::string_view name, bool dark) {
     return dark ? Color::Rgb(166, 174, 186) : Color::Rgb(88, 98, 113);
   }
   if (name == "class" || name == "type" || name == "annotation" || name == "function" ||
-      name == "builtin" || name == "selector" || name == "url") {
+      name == "method" || name == "builtin" || name == "selector" || name == "url") {
     return dark ? Color::Rgb(143, 204, 251) : Color::Rgb(25, 91, 148);
   }
   return std::nullopt;
 }
 
-std::vector<TextOffset> Utf16Boundaries(std::string_view code) {
-  std::vector<TextOffset> offsets;
-  offsets.reserve(code.size() + 1);
+struct LineOffsets {
+  std::vector<TextOffset> starts;
+  TextOffset total = 0;
+};
+
+LineOffsets LineUtf16Offsets(std::string_view code) {
+  LineOffsets result;
+  result.starts.push_back(0);
   TextOffset offset = 0;
-  for (const unsigned char byte : code) {
-    if ((byte & 0xC0) != 0x80) {
-      offsets.push_back(offset);
+  for (std::size_t i = 0; i < code.size(); ++i) {
+    const unsigned char byte = static_cast<unsigned char>(code[i]);
+    if (byte == '\r') {
+      ++offset;
+      if (i + 1 < code.size() && code[i + 1] == '\n') {
+        ++i;
+        ++offset;
+      }
+      result.starts.push_back(offset);
+    } else if (byte == '\n') {
+      ++offset;
+      result.starts.push_back(offset);
+    } else if ((byte & 0xC0) != 0x80) {
       offset += byte >= 0xF0 ? 2 : 1;
     }
   }
-  offsets.push_back(offset);
-  return offsets;
+  result.total = offset;
+  return result;
 }
 
 class SweetLineHighlighter {
@@ -129,41 +144,38 @@ public:
     if (code.empty() || !FitsAnalysisBudget(code)) {
       return {};
     }
-    const auto profile = std::ranges::find_if(profiles, [&](const auto& entry) { return entry.language.id == language; });
-    if (profile == std::end(profiles)) {
+    const auto* profile = FindProfile(language);
+    if (!profile) {
       return {};
     }
 
     const std::scoped_lock lock(mutex_);
-    auto [entry, inserted] = analyzers_.try_emplace(std::string(language));
-    auto& analyzer = entry->second;
-    if (inserted) {
-      try {
-        engine_.compileSyntaxFromJson(std::string(profile->syntax));
-        analyzer = engine_.createAnalyzerBySyntaxName(entry->first);
-      } catch (const sweetline::SyntaxCompileError&) {
-        return {};
-      }
-    }
-    if (!analyzer) {
+    const auto syntax = EnsureCompiled(*profile);
+    if (!syntax) {
       return {};
     }
 
-    const auto highlighted = analyzer->analyzeText(std::string(code));
-    const auto offsets = Utf16Boundaries(code);
+    const auto highlighted =
+        engine_.highlightText(syntax->name(), code, sweetline::ColumnUnit::UTF16_CODE_UNITS);
+    const auto lines = LineUtf16Offsets(code);
     const bool dark = 0.2126F * background.red + 0.7152F * background.green + 0.0722F * background.blue < 0.5F;
     std::vector<CodeHighlight> result;
     TextOffset end = 0;
-    for (const auto& line : highlighted->lines) {
-      for (const auto& span : line.spans) {
-        const auto first = span.range.start.index;
-        const auto last = span.range.end.index;
-        if (first >= last || last >= offsets.size() || offsets[first] < end) {
+    const auto line_count = std::min(highlighted.lines.size(), lines.starts.size());
+    for (std::size_t line_index = 0; line_index < line_count; ++line_index) {
+      const TextOffset line_base = lines.starts[line_index];
+      for (const auto& token : highlighted.tokensOfLine(line_index)) {
+        if (token.length == 0 || token.style_id == 0) {
           continue;
         }
-        if (const auto color = TokenColor(engine_.getStyleName(span.style_id), dark)) {
-          end = offsets[last];
-          result.push_back({{offsets[first], end}, *color});
+        const TextOffset first = line_base + token.start;
+        const TextOffset last = first + token.length;
+        if (first >= last || last > lines.total || first < end) {
+          continue;
+        }
+        if (const auto color = TokenColor(syntax->palette().styleName(token.style_id), dark)) {
+          end = last;
+          result.push_back({{first, end}, *color});
         }
       }
     }
@@ -171,9 +183,34 @@ public:
   }
 
 private:
+  static const SyntaxProfile* FindProfile(std::string_view language) {
+    const auto it = std::ranges::find_if(profiles, [&](const auto& entry) { return entry.language.id == language; });
+    return it == std::end(profiles) ? nullptr : it;
+  }
+
+  std::shared_ptr<const sweetline::Syntax> EnsureCompiled(const SyntaxProfile& profile) {
+    std::string id(profile.language.id);
+    if (const auto it = compiled_.find(id); it != compiled_.end()) {
+      return it->second;
+    }
+    if (profile.language.id == "html") {
+      if (const auto* js = FindProfile("javascript")) {
+        EnsureCompiled(*js);
+      }
+    }
+    std::shared_ptr<const sweetline::Syntax> syntax;
+    try {
+      syntax = engine_.compileJson(std::string(profile.syntax));
+    } catch (const sweetline::SyntaxCompileError&) {
+      syntax.reset();
+    }
+    compiled_.emplace(std::move(id), syntax);
+    return syntax;
+  }
+
   std::mutex mutex_;
-  sweetline::HighlightEngine engine_{sweetline::HighlightConfig{.show_index = true}};
-  std::unordered_map<std::string, std::shared_ptr<sweetline::TextAnalyzer>> analyzers_;
+  sweetline::Engine engine_;
+  std::unordered_map<std::string, std::shared_ptr<const sweetline::Syntax>> compiled_;
 };
 
 } // namespace
