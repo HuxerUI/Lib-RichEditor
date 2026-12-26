@@ -33,7 +33,7 @@ constexpr SyntaxProfileSpec kProfiles[] = {
 std::filesystem::path FindSweetLineSyntaxesDir() {
     const char* raw_dep = mcpp::dep_dir("sweetline");
     if (!raw_dep || !*raw_dep) {
-        std::cerr << "Lib-RichEditor: mcpp::dep_dir(\"sweetline\") is empty; compat.sweetline is required.\n";
+        std::cerr << "Lib-RichEditor: mcpp::dep_dir(\"sweetline\") is empty; scave.sweetline is required.\n";
         return {};
     }
     const std::filesystem::path root(raw_dep);
