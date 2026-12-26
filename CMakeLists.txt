@@ -89,7 +89,7 @@ else ()
     huxerui_use_library(huxerui_richeditor
             TARGET HuxerUI::Markdown
             URL "https://github.com/HuxerUI/Lib-Markdown.git"
-            COMMIT "77011ea2911ccae0ac0c22f3baba35fd5bd08fa6"
+            COMMIT "86943bdc7ec0220db5aad975d402e54d1a2a892d"
     )
 endif ()
 
