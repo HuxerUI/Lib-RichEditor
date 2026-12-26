@@ -15,10 +15,10 @@ resources          = "resources"
 resource_namespace = "huxerui_richeditor"
 
 [dependencies]
-huxerui.huxerui  = "0.9.6"
+huxerui.huxerui  = "0.9.7"
 huxerui.markdown = "0.3.2"
 nlohmann.json    = "3.12.0"
-scave.sweetline  = { git = "https://github.com/FinalScave/SweetLine.git", rev = "1dcc641d786ea65e07b05d411d9919f88a7f59ed" }
+scave.sweetline  = "2.0.1"
 
 [targets.richeditor]
 kind = "lib"
